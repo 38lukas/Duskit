@@ -1,6 +1,6 @@
 """Duskit's window: frameless, click-through beside the body, never focused."""
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QBitmap,
@@ -29,6 +29,10 @@ CREATURE_SIZE = 112
 MASK_MARGIN = 2.0
 # Breathing phases sampled for the static mask, which covers every body shape.
 MASK_SAMPLES = 16
+# Window rows below the lowest painted row. body_rect keeps MASK_MARGIN + 1 px
+# under the body, and the feet outline (canvas y 99 + 1) ends at the canvas edge,
+# so painted rows end exactly 3 logical px above the window bottom in every pose.
+FEET_BELOW = 3
 
 WINDOW_FLAGS = (
     Qt.WindowType.Tool
@@ -51,6 +55,13 @@ class CreatureWindow(QWidget):
         self.setFixedSize(size, size)
         self.pose = Pose()
         self.setMask(self.hit_region())
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.DevicePixelRatioChange:
+            # Clear first: Qt may skip setting an equal mask again.
+            self.clearMask()
+            self.setMask(self.hit_region())
+        return super().event(event)
 
     def set_pose(self, pose: Pose) -> None:
         if pose != self.pose:
@@ -94,7 +105,9 @@ class CreatureWindow(QWidget):
             for part in SILHOUETTE:
                 painter.drawPath(transform.map(part))
         painter.end()
-        return QRegion(bitmap)
+        # Nothing below the feet: that strip may overlap the taskbar.
+        above_ground = QRegion(0, 0, self.width(), self.height() - FEET_BELOW)
+        return QRegion(bitmap).intersected(above_ground)
 
     def build_menu(self) -> QMenu:
         menu = QMenu(self)

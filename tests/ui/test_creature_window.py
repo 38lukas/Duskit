@@ -1,7 +1,7 @@
 import sys
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
@@ -21,6 +21,8 @@ from duskit.ui.win32_style import (
     make_no_activate,
     no_activate_style,
 )
+
+from .feet import painted_bottom
 
 
 @pytest.fixture
@@ -114,8 +116,10 @@ def test_build_wires_quit_and_places_window_on_screen(
     window.build_menu().actions()[0].trigger()
     assert quits == [True]
     area = app.primaryScreen().availableGeometry()
-    assert window.pos() == start_position(window, app)
-    assert area.contains(window.geometry())
+    assert window.x() == start_position(window, app).x()
+    # Hit mask stays inside the work area; the feet stand on its bottom edge.
+    assert area.contains(window.mask().boundingRect().translated(window.pos()))
+    assert window.y() + painted_bottom(window) == area.bottom() + 1
     driver = window.findChild(FrameDriver)
     assert driver is not None
     assert driver.timer.isActive()
@@ -154,3 +158,40 @@ def test_gaps_in_the_silhouette_pass_clicks(creature: CreatureWindow) -> None:
     for x, y in ((8, 75), (95, 56)):
         spot = creature.art_transform().map(QPointF(x, y)).toPoint()
         assert not mask.contains(spot), (x, y)
+
+
+def test_start_position_without_primary_screen(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = QApplication.instance()
+    assert isinstance(app, QApplication)
+    window = CreatureWindow()
+    qtbot.addWidget(window)
+    monkeypatch.setattr(app, "primaryScreen", lambda: None)
+    assert start_position(window, app) == QPoint(0, 0)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Win32 only")
+def test_dpr_change_reapplies_the_native_mask(
+    qtbot: QtBot, creature: CreatureWindow
+) -> None:
+    import ctypes
+
+    creature.show()
+    qtbot.waitExposed(creature)
+    user32 = ctypes.WinDLL("user32")
+    gdi32 = ctypes.WinDLL("gdi32")
+    user32.SetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    user32.GetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    gdi32.CreateRectRgn.restype = ctypes.c_void_p
+    gdi32.DeleteObject.argtypes = [ctypes.c_void_p]
+    hwnd = int(creature.winId())
+    region = gdi32.CreateRectRgn(0, 0, 0, 0)
+    no_region = 0  # GetWindowRgn: the window has no region
+    try:
+        user32.SetWindowRgn(hwnd, None, 0)  # simulate a lost or stale region
+        assert user32.GetWindowRgn(hwnd, region) == no_region
+        QApplication.sendEvent(creature, QEvent(QEvent.Type.DevicePixelRatioChange))
+        assert user32.GetWindowRgn(hwnd, region) != no_region
+    finally:
+        gdi32.DeleteObject(region)

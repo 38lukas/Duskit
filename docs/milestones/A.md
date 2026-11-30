@@ -40,9 +40,9 @@
 **See:** double-click `dist/duskit/duskit.exe`
 
 ## M06 Stands on the taskbar
-- [ ] Ground = bottom of `availableGeometry()`
-- [ ] React to DPI, resolution and taskbar changes
-- [ ] Monitor unplugged: move to the nearest screen
+- [x] Ground = bottom of `availableGeometry()`
+- [x] React to DPI, resolution and taskbar changes
+- [x] Monitor unplugged: move to the nearest screen
 
 **See:** Duskit stays on the taskbar when you change scaling
 

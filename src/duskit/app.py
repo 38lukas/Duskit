@@ -11,11 +11,15 @@ from duskit.core.animation import Animator
 from duskit.system import SystemClock, system_rng
 from duskit.ui.creature_window import CreatureWindow
 from duskit.ui.frame_driver import FrameDriver
+from duskit.ui.screen_tracker import ScreenTracker
 
 
 def start_position(window: CreatureWindow, app: QApplication) -> QPoint:
     """Bottom-right of the primary screen's work area, just above the taskbar."""
-    area = app.primaryScreen().availableGeometry()
+    screen = app.primaryScreen()
+    if screen is None:  # no screen yet; the tracker places him when one appears
+        return QPoint(0, 0)
+    area = screen.availableGeometry()
     margin = 24
     return QPoint(
         area.right() - window.width() - margin,
@@ -27,6 +31,8 @@ def build(app: QApplication) -> CreatureWindow:
     window = CreatureWindow()
     window.quit_requested.connect(app.quit)
     window.move(start_position(window, app))
+    tracker = ScreenTracker(app, window)
+    tracker.refresh()
     driver = FrameDriver(window, Animator(SystemClock(), system_rng()))
     driver.start()
     return window

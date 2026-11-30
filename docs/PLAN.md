@@ -1,8 +1,8 @@
 # PLAN
 Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
 
-**Status:** M05 done: `packaging/build.ps1` builds `dist/duskit/duskit.exe` (61 MB).
-**Next step:** M06.
+**Status:** M06 done: Duskit stands on the taskbar and follows screen changes.
+**Next step:** M07.
 
 ## Milestones
 **A. Creature** (`docs/milestones/A.md`)
@@ -11,7 +11,7 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - [x] M03 Duskit on screen
 - [x] M04 Duskit looks alive
 - [x] M05 First exe
-- [ ] M06 Stands on the taskbar
+- [x] M06 Stands on the taskbar
 - [ ] M07 Walks
 - [ ] M08 Falls and bounces
 - [ ] M09 Drag and throw
@@ -66,3 +66,4 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - D15 **Animation:** pure `core/animation.py` turns Clock + Rng into a Pose; a ~30 fps QTimer in `ui/frame_driver.py` feeds it to the window.
 - D16 **Look:** own species, a dusk salamander, not based on an existing character. Art in `ui/creature_art.py` on a 100 x 100 canvas, window in `ui/creature_window.py`.
 - D17 **Packaging:** `pyside6-essentials` instead of full PySide6; the spec filters unused Qt files. Icon rendered from the creature art by `scripts/make_icon.py`; rerun it when the look changes.
+- D18 **Position:** pure math in `core/geometry.py`. Anything that moves Duskit uses `ScreenTracker.move_to()`, which records the settled position, because Windows may move the window first when a monitor is unplugged.
