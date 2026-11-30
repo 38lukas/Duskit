@@ -10,8 +10,67 @@ dependencies = []
 duskit = "duskit.__main__:main"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "import-linter>=2.17",
+    "mypy>=2.4.1",
+    "pytest",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
 
 [build-system]
 requires = ["uv_build>=0.9,<0.13"]
 build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src", "tests"]
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not ollama'"
+markers = ["ollama: needs a real local Ollama server (skipped by default)"]
+
+[tool.coverage.run]
+source = ["src/duskit/core"]
+branch = true
+disable_warnings = ["no-data-collected"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+
+[tool.importlinter]
+root_package = "duskit"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core and ports stay pure"
+type = "forbidden"
+source_modules = ["duskit.core", "duskit.ports"]
+forbidden_modules = [
+    "PySide6",
+    "httpx",
+    "psutil",
+    "ctypes",
+    "winreg",
+    "win32api",
+    "win32con",
+    "win32gui",
+    "pywintypes",
+    "duskit.ui",
+    "duskit.ai",
+    "duskit.sensors",
+    "duskit.storage",
+]

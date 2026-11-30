@@ -9,7 +9,7 @@ Windows 11 desktop creature ("Duskit") on the taskbar, with a local Ollama perso
 - `docs/PLAN.md`: status, decisions, next step. Tasks: `docs/milestones/<phase>.md`; read only the current milestone's section.
 - Do one milestone per request unless given a range. Never pass a `PAUSE` without the user's OK.
 - Loop: `worker` builds, `reviewer` checks, worker fixes. Repeat until PASS (max 3 rounds, then ask the user).
-- After PASS: tick the boxes in both files, update Status and Next step in `docs/PLAN.md`, add new decisions, add one short line to `docs/CHANGELOG.md`, commit `M07: <title>` locally, tell the user how to see it, stop. Never push.
+- After PASS: tick the boxes in both files, update Status and Next step in `docs/PLAN.md`, add new decisions, add one short line to `docs/CHANGELOG.md`, tell the user how to see it and suggest the commit message `M07: <title>`, stop. Never commit or push: the user always commits.
 - `docs/CHANGELOG.md`: new version when a phase starts (also in pyproject); fixes and small changes go under the active version. Edit the top only, don't read the rest.
 
 ## Token efficiency

@@ -8,10 +8,10 @@
 **See:** `uv run duskit --version`
 
 ## M02 One-command checks
-- [ ] ruff, mypy strict, pytest and coverage config
-- [ ] import-linter contracts for `core` and `ports`
-- [ ] `scripts/check.ps1`: ruff, mypy, import-linter, pytest; stops at first failure; one line per passing step; on failure only relevant output, max 60 lines
-- [ ] .vscode: launch, tasks, settings, extensions
+- [x] ruff, mypy strict, pytest and coverage config
+- [x] import-linter contracts for `core` and `ports`
+- [x] `scripts/check.ps1`: ruff, mypy, import-linter, pytest; stops at first failure; one line per passing step; on failure only relevant output, max 60 lines
+- [x] .vscode: launch, tasks, settings, extensions
 
 **See:** a green run; a forbidden import turns it red
 

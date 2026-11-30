@@ -1,13 +1,13 @@
 # PLAN
 Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
 
-**Status:** M01 done: package skeleton, `duskit --version` works.
-**Next step:** M02.
+**Status:** M02 done: `scripts/check.ps1` runs ruff, mypy, import-linter, pytest + coverage.
+**Next step:** M03.
 
 ## Milestones
 **A. Creature** (`docs/milestones/A.md`)
 - [x] M01 Project runs
-- [ ] M02 One-command checks
+- [x] M02 One-command checks
 - [ ] M03 Blob on screen
 - [ ] M04 Blob looks alive
 - [ ] M05 First exe
