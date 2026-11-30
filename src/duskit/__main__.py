@@ -12,7 +12,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=f"duskit {__version__}")
     parser.parse_args(argv)
-    return 0
+    from duskit.app import run
+
+    return run()
 
 
 if __name__ == "__main__":

@@ -12,5 +12,13 @@ def test_version_flag_prints_version_and_exits(
     assert capsys.readouterr().out.strip() == "duskit 0.1.0"
 
 
-def test_no_flags_returns_zero() -> None:
+def test_no_flags_runs_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[bool] = []
+
+    def fake_run() -> int:
+        calls.append(True)
+        return 0
+
+    monkeypatch.setattr("duskit.app.run", fake_run)
     assert main([]) == 0
+    assert calls == [True]

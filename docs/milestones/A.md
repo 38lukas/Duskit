@@ -16,11 +16,11 @@
 **See:** a green run; a forbidden import turns it red
 
 ## M03 Blob on screen
-- [ ] Small frameless, translucent, topmost window, no taskbar entry
-- [ ] Never takes focus
-- [ ] QPainter blob
-- [ ] Transparent pixels pass clicks
-- [ ] Right-click menu: Quit
+- [x] Small frameless, translucent, topmost window, no taskbar entry
+- [x] Never takes focus
+- [x] QPainter blob
+- [x] Transparent pixels pass clicks
+- [x] Right-click menu: Quit
 
 **See:** a blob over your windows; clicks beside it go through
 

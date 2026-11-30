@@ -1,14 +1,14 @@
 # PLAN
 Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
 
-**Status:** M02 done: `scripts/check.ps1` runs ruff, mypy, import-linter, pytest + coverage.
-**Next step:** M03.
+**Status:** M03 done: blob window on screen, click-through, Quit menu.
+**Next step:** M04.
 
 ## Milestones
 **A. Creature** (`docs/milestones/A.md`)
 - [x] M01 Project runs
 - [x] M02 One-command checks
-- [ ] M03 Blob on screen
+- [x] M03 Blob on screen
 - [ ] M04 Blob looks alive
 - [ ] M05 First exe
 - [ ] M06 Stands on the taskbar
@@ -62,3 +62,4 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - D11 **Language:** Duskit always speaks English (lines, prompts, memory), even when the user writes German; small local models do better in English. UI texts come from one EN/DE table, switchable in settings.
 - D12 **Fullscreen:** foreground window rect vs its monitor, plus window class to exclude the desktop. Duskit hides for any fullscreen app, video included.
 - D13 **Name:** Duskit everywhere; package and exe are lowercase `duskit`. Creature name stays configurable.
+- D14 **Click-through:** window mask drawn from the blob path (+3 px for smooth edges), not `WS_EX_TRANSPARENT` toggling; no cursor polling, testable without a real cursor.
