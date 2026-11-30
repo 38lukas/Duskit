@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from duskit.app import build, start_position
+from duskit.core.animation import Pose
 from duskit.ui.creature_art import (
     BELLY_COLOR,
     BODY_COLOR,
@@ -15,6 +16,7 @@ from duskit.ui.creature_art import (
 )
 from duskit.ui.creature_window import CREATURE_SIZE, CreatureWindow
 from duskit.ui.frame_driver import FrameDriver
+from duskit.ui.screen_tracker import ScreenTracker
 from duskit.ui.win32_style import (
     WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
@@ -153,11 +155,14 @@ def test_shown_window_has_no_activate_style(
 
 
 def test_gaps_in_the_silhouette_pass_clicks(creature: CreatureWindow) -> None:
-    mask = creature.mask()
-    # Left of the body below the fin, and between the head and the tail glow.
+    # Facing left: beside the body below the fin, and between head and tail glow.
     for x, y in ((8, 75), (95, 56)):
         spot = creature.art_transform().map(QPointF(x, y)).toPoint()
-        assert not mask.contains(spot), (x, y)
+        assert not creature.mask().contains(spot), (x, y)
+    creature.set_pose(Pose(facing=1))  # mirrored art, mirrored gaps
+    for x, y in ((92, 75), (5, 56)):
+        spot = creature.art_transform().map(QPointF(x, y)).toPoint()
+        assert not creature.mask().contains(spot), (x, y)
 
 
 def test_start_position_without_primary_screen(
@@ -195,3 +200,53 @@ def test_dpr_change_reapplies_the_native_mask(
         assert user32.GetWindowRgn(hwnd, region) != no_region
     finally:
         gdi32.DeleteObject(region)
+
+
+def test_build_walks_and_keeps_the_settled_position(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Clock:
+        t = 0.0
+
+        def now(self) -> float:
+            return self.t
+
+    class Rng:
+        def uniform(self, a: float, b: float) -> float:
+            return a  # walks right as soon as the idle spell is over
+
+    clock = Clock()
+    monkeypatch.setattr("duskit.app.SystemClock", lambda: clock)
+    monkeypatch.setattr("duskit.app.system_rng", lambda: Rng())
+    app = QApplication.instance()
+    assert isinstance(app, QApplication)
+    window = build(app)
+    qtbot.addWidget(window)
+    driver = window.findChild(FrameDriver)
+    tracker = window.findChild(ScreenTracker)
+    assert driver is not None and tracker is not None
+    start = window.x()
+    driver.step()
+    clock.t = 3.0
+    driver.step()
+    clock.t = 3.1
+    driver.step()
+    assert window.x() > start
+    assert tracker.settled == (window.x(), window.y())
+    moved = window.x()
+    tracker.refresh()  # a screen change must not undo the walk
+    assert window.x() == moved
+    window.move(moved - 200, window.y())  # the OS shoves the window sideways
+    clock.t = 3.2
+    driver.step()
+    assert tracker.settled[0] >= moved  # the driver went by the settled position
+
+
+def test_dpr_change_keeps_the_mask_of_the_current_facing(
+    creature: CreatureWindow,
+) -> None:
+    creature.set_pose(Pose(facing=1))
+    right = creature.mask()
+    assert right != creature.hit_region(-1)
+    QApplication.sendEvent(creature, QEvent(QEvent.Type.DevicePixelRatioChange))
+    assert creature.mask() == right

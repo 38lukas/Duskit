@@ -1,8 +1,8 @@
 # PLAN
 Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
 
-**Status:** M06 done: Duskit stands on the taskbar and follows screen changes.
-**Next step:** M07.
+**Status:** M07 done: Duskit wanders along the taskbar and turns at screen edges.
+**Next step:** M08.
 
 ## Milestones
 **A. Creature** (`docs/milestones/A.md`)
@@ -12,7 +12,7 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - [x] M04 Duskit looks alive
 - [x] M05 First exe
 - [x] M06 Stands on the taskbar
-- [ ] M07 Walks
+- [x] M07 Walks
 - [ ] M08 Falls and bounces
 - [ ] M09 Drag and throw
 - [ ] M10 Tray
@@ -62,8 +62,9 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - D11 **Language:** Duskit always speaks English (lines, prompts, memory), even when the user writes German; small local models do better in English. UI texts come from one EN/DE table, switchable in settings.
 - D12 **Fullscreen:** foreground window rect vs its monitor, plus window class to exclude the desktop. Duskit hides for any fullscreen app, video included.
 - D13 **Name:** Duskit everywhere; package and exe are lowercase `duskit`. Creature name stays configurable.
-- D14 **Click-through:** window mask drawn from the creature silhouette (+3 px for smooth edges), not `WS_EX_TRANSPARENT` toggling; no cursor polling, testable without a real cursor. Mask is set once as the union of all breathing shapes.
+- D14 **Click-through:** window mask drawn from the creature silhouette (+3 px for smooth edges), not `WS_EX_TRANSPARENT` toggling; no cursor polling, testable without a real cursor. One precomputed mask per facing: the union of all breathing shapes and walk tilts, swapped only when the facing (or the DPR) changes.
 - D15 **Animation:** pure `core/animation.py` turns Clock + Rng into a Pose; a ~30 fps QTimer in `ui/frame_driver.py` feeds it to the window.
 - D16 **Look:** own species, a dusk salamander, not based on an existing character. Art in `ui/creature_art.py` on a 100 x 100 canvas, window in `ui/creature_window.py`.
 - D17 **Packaging:** `pyside6-essentials` instead of full PySide6; the spec filters unused Qt files. Icon rendered from the creature art by `scripts/make_icon.py`; rerun it when the look changes.
-- D18 **Position:** pure math in `core/geometry.py`. Anything that moves Duskit uses `ScreenTracker.move_to()`, which records the settled position, because Windows may move the window first when a monitor is unplugged.
+- D18 **Position:** pure math in `core/geometry.py`. Anything that moves Duskit uses `ScreenTracker.move_to()`, which records the settled position, because Windows may move the window first when a monitor is unplugged. Movement starts from `ScreenTracker.settled`, never from the window position.
+- D19 **Behavior:** pure state machine in `core/behavior.py`, one handler per `Mode`; new states (fall, dragged) add a handler. Steps are capped at 0.1 s so a stall or sleep can't teleport Duskit.

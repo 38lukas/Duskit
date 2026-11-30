@@ -12,6 +12,7 @@ BLINK_MIN_GAP = 2.0
 BLINK_MAX_GAP = 6.0
 BLINK_DURATION = 0.16
 LOOK_REACH = 300.0
+WALK_TILT = 3.0  # degrees of waddle either side; the click mask covers it
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,8 @@ class Pose:
     eye_open: float = 1.0
     look_x: float = 0.0
     look_y: float = 0.0
+    facing: int = -1  # direction of travel: -1 left (art as drawn), 1 right
+    tilt: float = 0.0  # degrees around the feet; positive leans clockwise
 
 
 def breath_scale(
@@ -41,6 +44,12 @@ def look_vector(dx: float, dy: float, reach: float = LOOK_REACH) -> tuple[float,
         return 0.0, 0.0
     m = min(dist / reach, 1.0)
     return dx / dist * m, dy / dist * m
+
+
+def walk_cycle(phase: float) -> tuple[float, float, float]:
+    """Scale x, scale y and tilt for a walk phase in strides (1 = two steps)."""
+    sx, sy = breath_scale(phase, period=0.5)
+    return sx, sy, WALK_TILT * math.sin(2.0 * math.pi * phase)
 
 
 class BlinkScheduler:
@@ -81,9 +90,20 @@ class Animator:
         self._start = clock.now()
         self._blink = BlinkScheduler(rng, self._start)
 
-    def tick(self, cursor_dx: float, cursor_dy: float) -> Pose:
-        """``cursor_dx/dy``: cursor position relative to the eyes, in pixels."""
+    def tick(
+        self,
+        cursor_dx: float,
+        cursor_dy: float,
+        facing: int = -1,
+        walk_phase: float | None = None,
+    ) -> Pose:
+        """``cursor_dx/dy``: cursor position relative to the eyes, in pixels.
+        ``walk_phase`` replaces breathing with the walk cycle while walking."""
         now = self._clock.now()
-        sx, sy = breath_scale(now - self._start)
+        tilt = 0.0
+        if walk_phase is None:
+            sx, sy = breath_scale(now - self._start)
+        else:
+            sx, sy, tilt = walk_cycle(walk_phase)
         lx, ly = look_vector(cursor_dx, cursor_dy)
-        return Pose(sx, sy, self._blink.openness(now), lx, ly)
+        return Pose(sx, sy, self._blink.openness(now), lx, ly, facing, tilt)

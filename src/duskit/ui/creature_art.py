@@ -4,6 +4,8 @@ Everything is drawn on a 100 x 100 canvas with the ground at y = 100; callers
 scale the painter.
 """
 
+from dataclasses import replace
+
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
 
@@ -93,9 +95,20 @@ FRECKLES = ((43.5, 24.5, 1.7), (50.0, 23.0, 2.2), (56.5, 24.5, 1.7))
 
 # Every part that reaches the outer edge; the click mask is built from these.
 SILHOUETTE = (TAIL, TAIL_GLOW, *FINS, BODY, *FEET, *ARMS, HEAD)
+SILHOUETTE_MIRRORED = tuple(_MIRROR.map(p) for p in SILHOUETTE)
 
 
 def paint_creature(painter: QPainter, pose: Pose) -> None:
+    """Paint on the canvas; facing right mirrors the art (gaze stays on screen)."""
+    painter.save()
+    if pose.facing > 0:
+        painter.setTransform(_MIRROR, True)
+        pose = replace(pose, look_x=-pose.look_x)
+    _paint_art(painter, pose)
+    painter.restore()
+
+
+def _paint_art(painter: QPainter, pose: Pose) -> None:
     outline = QPen(OUTLINE_COLOR, OUTLINE_WIDTH)
     outline.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
 

@@ -1,5 +1,5 @@
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QImage
 from pytestqt.qtbot import QtBot
 
@@ -7,9 +7,11 @@ from duskit.core.animation import (
     BLINK_DURATION,
     BLINK_MIN_GAP,
     BREATH_AMPLITUDE,
+    WALK_TILT,
     Animator,
     Pose,
 )
+from duskit.core.behavior import Behavior, Mode
 from duskit.ui.creature_art import EYE_COLOR, PUPIL_COLOR
 from duskit.ui.creature_window import CreatureWindow
 from duskit.ui.frame_driver import FRAME_MS, FrameDriver
@@ -57,14 +59,19 @@ POSES = [
     Pose(scale_x=1 + A, scale_y=1 - A),
     Pose(scale_x=1 - A * 0.7, scale_y=1 + A * 0.7, look_x=0.7, look_y=-0.7),
     Pose(scale_x=1 + A * 0.3, scale_y=1 - A * 0.3, eye_open=0.0, look_x=-1.0),
+    Pose(scale_x=1 - A, scale_y=1 + A, facing=1, tilt=WALK_TILT),
+    Pose(scale_x=1 + A, scale_y=1 - A, facing=1, tilt=-WALK_TILT),
+    Pose(scale_x=1 + A, scale_y=1 - A, facing=-1, tilt=WALK_TILT),
+    Pose(scale_x=1 - A, scale_y=1 + A, facing=-1, tilt=-WALK_TILT),
+    Pose(scale_x=1 - A, scale_y=1 + A, facing=1, tilt=WALK_TILT / 2, look_x=1.0),
 ]
 
 
 @pytest.mark.parametrize("pose", POSES)
 def test_every_pose_stays_inside_the_mask(creature: CreatureWindow, pose: Pose) -> None:
-    mask = creature.mask()
-    creature.clearMask()  # render unclipped, so the check is not tautological
     creature.set_pose(pose)
+    mask = creature.mask()  # the mask for this pose's facing
+    creature.clearMask()  # render unclipped, so the check is not tautological
     image = render(creature)
     painted = 0
     for y in range(image.height()):
@@ -165,3 +172,103 @@ def test_pupils_move_up_and_down(creature: CreatureWindow) -> None:
     up = pupil_centroid_y(creature)
     creature.set_pose(Pose(look_y=1.0))
     assert pupil_centroid_y(creature) > up + 2
+
+
+def painted_centroid_x(creature: CreatureWindow) -> float:
+    image = render(creature)
+    xs = [
+        x
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixelColor(x, y).alpha() > 0
+    ]
+    return sum(xs) / len(xs)
+
+
+def test_facing_mirrors_the_body(creature: CreatureWindow) -> None:
+    creature.set_pose(Pose(facing=-1))
+    left = painted_centroid_x(creature)  # tail trails to the right
+    creature.set_pose(Pose(facing=1))
+    assert painted_centroid_x(creature) < left - 1
+
+
+def test_gaze_is_in_screen_space_for_both_facings(creature: CreatureWindow) -> None:
+    for facing in (-1, 1):
+        creature.set_pose(Pose(look_x=-1.0, facing=facing))
+        left = pupil_centroid_x(creature)
+        creature.set_pose(Pose(look_x=1.0, facing=facing))
+        assert pupil_centroid_x(creature) > left + 2
+
+
+def test_blink_works_facing_right(creature: CreatureWindow) -> None:
+    creature.set_pose(Pose(facing=1))
+    assert count_color(render(creature), EYE_COLOR) > 0
+    creature.set_pose(Pose(facing=1, eye_open=0.0))
+    assert count_color(render(creature), EYE_COLOR) == 0
+
+
+def test_tilt_pivots_around_the_feet_and_never_sinks(creature: CreatureWindow) -> None:
+    rest = creature.art_transform(Pose()).map(QPointF(50, 100))
+    tilted = creature.art_transform(Pose(tilt=WALK_TILT)).map(QPointF(50, 100))
+    assert tilted.x() == pytest.approx(rest.x())
+    assert rest.y() - 2 < tilted.y() <= rest.y()  # lifted a little, never lower
+
+
+class Spy:
+    def __init__(self, window: CreatureWindow) -> None:
+        self.window = window
+        self.calls: list[tuple[int, int]] = []
+
+    def __call__(self, x: int, y: int) -> None:
+        self.calls.append((x, y))
+        self.window.move(x, y)
+
+
+def test_frame_driver_walks_window_through_move_to(creature: CreatureWindow) -> None:
+    clock = FakeClock()
+    creature.move(500, 300)
+    spy = Spy(creature)
+    behavior = Behavior(clock, FakeRng(), 500)
+    driver = FrameDriver(
+        creature,
+        Animator(clock, FakeRng()),
+        cursor_pos=QPoint,
+        behavior=behavior,
+        walk_range=lambda: (0, 1000),
+        move_to=spy,
+    )
+    clock.t = 3.0  # idle over; FakeRng walks right
+    driver.step()
+    clock.t += 0.1
+    driver.step()
+    assert behavior.mode is Mode.WALK
+    assert spy.calls and all(y == 300 for _, y in spy.calls)
+    assert creature.x() > 500
+    assert creature.pose.facing == 1
+    assert creature.pose.tilt != 0.0 or creature.pose.scale_x != 1.0
+
+
+def test_frame_driver_stands_still_without_a_screen(creature: CreatureWindow) -> None:
+    clock = FakeClock()
+    creature.move(500, 300)
+    driver = FrameDriver(
+        creature,
+        Animator(clock, FakeRng()),
+        cursor_pos=QPoint,
+        behavior=Behavior(clock, FakeRng(), 500),
+        walk_range=lambda: None,
+    )
+    clock.t = 10.0
+    driver.step()
+    assert creature.x() == 500
+
+
+def test_mask_follows_facing_only_when_it_changes(creature: CreatureWindow) -> None:
+    left = creature.mask()
+    creature.set_pose(Pose(facing=1))
+    right = creature.mask()
+    assert right != left
+    creature.set_pose(Pose(facing=1, tilt=1.0))
+    assert creature.mask() == right
+    creature.set_pose(Pose(facing=-1))
+    assert creature.mask() == left

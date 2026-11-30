@@ -1,5 +1,7 @@
 """Duskit's window: frameless, click-through beside the body, never focused."""
 
+import math
+
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QAction,
@@ -14,12 +16,13 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QMenu, QWidget
 
-from duskit.core.animation import BREATH_AMPLITUDE, Pose, breath_scale
+from duskit.core.animation import BREATH_AMPLITUDE, WALK_TILT, Pose, breath_scale
 from duskit.ui.creature_art import (
     CANVAS,
     EYE_Y,
     OUTLINE_WIDTH,
     SILHOUETTE,
+    SILHOUETTE_MIRRORED,
     paint_creature,
 )
 from duskit.ui.win32_style import make_no_activate
@@ -33,6 +36,9 @@ MASK_SAMPLES = 16
 # under the body, and the feet outline (canvas y 99 + 1) ends at the canvas edge,
 # so painted rows end exactly 3 logical px above the window bottom in every pose.
 FEET_BELOW = 3
+# Foot offset from the body centre, relative to body width (with margin).
+FOOT_SPAN = 0.15
+MASK_TILTS = (-WALK_TILT, -WALK_TILT / 2, 0.0, WALK_TILT / 2, WALK_TILT)
 
 WINDOW_FLAGS = (
     Qt.WindowType.Tool
@@ -54,18 +60,23 @@ class CreatureWindow(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setFixedSize(size, size)
         self.pose = Pose()
-        self.setMask(self.hit_region())
+        self._masks = {f: self.hit_region(f) for f in (-1, 1)}
+        self.setMask(self._masks[self.pose.facing])
 
     def event(self, event: QEvent) -> bool:
         if event.type() == QEvent.Type.DevicePixelRatioChange:
             # Clear first: Qt may skip setting an equal mask again.
             self.clearMask()
-            self.setMask(self.hit_region())
+            self._masks = {f: self.hit_region(f) for f in (-1, 1)}
+            self.setMask(self._masks[self.pose.facing])
         return super().event(event)
 
     def set_pose(self, pose: Pose) -> None:
         if pose != self.pose:
+            turned = pose.facing != self.pose.facing
             self.pose = pose
+            if turned:
+                self.setMask(self._masks[1 if pose.facing > 0 else -1])
             self.update()
 
     def body_rect(self, pose: Pose | None = None) -> QRectF:
@@ -83,15 +94,26 @@ class CreatureWindow(QWidget):
     def art_transform(self, pose: Pose | None = None) -> QTransform:
         """Maps the art canvas onto the body rectangle for ``pose``."""
         body = self.body_rect(pose)
-        transform = QTransform.fromTranslate(body.x(), body.y())
+        if pose is None:
+            pose = self.pose
+        transform = QTransform()
+        if pose.tilt:
+            # The lower foot stays on the ground, the other one lifts.
+            lift = body.width() * FOOT_SPAN * abs(math.sin(math.radians(pose.tilt)))
+            transform.translate(0, -lift)
+            transform.translate(body.center().x(), body.bottom())
+            transform.rotate(pose.tilt)
+            transform.translate(-body.center().x(), -body.bottom())
+        transform.translate(body.x(), body.y())
         return transform.scale(body.width() / CANVAS, body.height() / CANVAS)
 
     def eyes_center(self) -> QPointF:
         """Midpoint between the eyes at rest, in widget coordinates."""
         return self.art_transform(Pose()).map(QPointF(CANVAS / 2, EYE_Y))
 
-    def hit_region(self) -> QRegion:
-        """Region that receives input: every breathing shape plus a thin rim."""
+    def hit_region(self, facing: int = -1) -> QRegion:
+        """Region that receives input while facing ``facing``: every breathing
+        shape and walk tilt, plus a thin rim."""
         bitmap = QBitmap(self.size())
         bitmap.fill(Qt.GlobalColor.color0)
         painter = QPainter(bitmap)
@@ -99,11 +121,13 @@ class CreatureWindow(QWidget):
         rim = OUTLINE_WIDTH * scale + MASK_MARGIN * 2
         painter.setPen(QPen(Qt.GlobalColor.color1, rim))
         painter.setBrush(Qt.GlobalColor.color1)
+        silhouette = SILHOUETTE_MIRRORED if facing > 0 else SILHOUETTE
         for i in range(MASK_SAMPLES):
             sx, sy = breath_scale(i / MASK_SAMPLES, period=1.0)
-            transform = self.art_transform(Pose(scale_x=sx, scale_y=sy))
-            for part in SILHOUETTE:
-                painter.drawPath(transform.map(part))
+            for tilt in MASK_TILTS:
+                transform = self.art_transform(Pose(scale_x=sx, scale_y=sy, tilt=tilt))
+                for part in silhouette:
+                    painter.drawPath(transform.map(part))
         painter.end()
         # Nothing below the feet: that strip may overlap the taskbar.
         above_ground = QRegion(0, 0, self.width(), self.height() - FEET_BELOW)

@@ -90,3 +90,14 @@ def place_on_ground(
         return None
     area = screens[index].available
     return Placement(clamp_x(x, width, area), ground_y(area) + below - height, index)
+
+
+def walk_range(
+    x: int, y: int, width: int, height: int, screens: Sequence[ScreenInfo]
+) -> tuple[int, int] | None:
+    """Lowest and highest window ``x`` on the work area of the nearest screen."""
+    index = nearest_screen(x + width / 2, y + height / 2, screens)
+    if index is None:
+        return None
+    area = screens[index].available
+    return area.x, max(area.x, area.right - width)

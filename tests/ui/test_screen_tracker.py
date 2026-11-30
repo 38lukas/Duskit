@@ -1,7 +1,11 @@
-from PySide6.QtCore import QObject, QRect, Signal
+import pytest
+from PySide6.QtCore import QObject, QPoint, QRect, Signal
 from pytestqt.qtbot import QtBot
 
+from duskit.core.animation import Animator
+from duskit.core.behavior import Behavior
 from duskit.ui.creature_window import FEET_BELOW, CreatureWindow
+from duskit.ui.frame_driver import FrameDriver
 from duskit.ui.screen_tracker import SCREEN_SIGNALS, ScreenTracker
 
 
@@ -152,3 +156,49 @@ def test_no_screens_does_not_crash(qtbot: QtBot) -> None:
     _, _, window, tracker = make(qtbot)
     tracker.refresh()
     assert window.pos().x() == 300
+
+
+RIGHT = (QRect(1920, 0, 1920, 1080), QRect(1920, 0, 1920, 1040))
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def now(self) -> float:
+        return self.t
+
+
+class Rng:
+    def uniform(self, a: float, b: float) -> float:
+        return a
+
+
+@pytest.mark.parametrize("now", [0.5, 3.0], ids=["idle", "walking"])
+def test_frame_before_refresh_does_not_overwrite_settled_position(
+    qtbot: QtBot, now: float
+) -> None:
+    """Unplug the screen he walks on; the OS shoves the window to the far left
+    and a frame runs inside the coalesce window before the tracker refreshes."""
+    app, screens, window, tracker = make(qtbot, LEFT, MAIN, RIGHT)
+    tracker.move_to(2500, 0)
+    tracker.refresh()
+    clock = Clock()
+    driver = FrameDriver(
+        window,
+        Animator(clock, Rng()),
+        cursor_pos=QPoint,
+        behavior=Behavior(clock, Rng(), 2500),
+        walk_range=tracker.walk_range,
+        move_to=tracker.move_to,
+        position=lambda: tracker.settled,
+    )
+    clock.t = now
+    driver.step()
+    gone = screens.pop(2)
+    app.screenRemoved.emit(gone)
+    window.move(-900, 200)  # OS relocates the window onto LEFT
+    clock.t = now + 0.033
+    driver.step()  # before the coalesced refresh
+    qtbot.waitUntil(lambda: feet_bottom(window) == 1040, timeout=1000)
+    assert window.x() == 1920 - window.width()  # right edge of MAIN, not far left

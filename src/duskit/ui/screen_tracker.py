@@ -6,7 +6,7 @@ from typing import Any
 from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtWidgets import QWidget
 
-from duskit.core.geometry import Rect, ScreenInfo, place_on_ground
+from duskit.core.geometry import Rect, ScreenInfo, place_on_ground, walk_range
 from duskit.ui.creature_window import FEET_BELOW, CreatureWindow
 
 COALESCE_MS = 50
@@ -90,6 +90,11 @@ class ScreenTracker(QObject):
         self.window.move(x, y)
         self._settled = (x, y)
 
+    @property
+    def settled(self) -> tuple[int, int]:
+        """Where Duskit last put himself; unaffected by OS window shuffling."""
+        return self._settled
+
     def refresh(self) -> None:
         """Stand on the ground of the screen nearest the settled position."""
         screens = [screen_info(s) for s in self.app.screens()]
@@ -98,3 +103,10 @@ class ScreenTracker(QObject):
         placed = place_on_ground(x, y, win.width(), win.height(), FEET_BELOW, screens)
         if placed is not None:
             self.move_to(placed.x, placed.y)
+
+    def walk_range(self) -> tuple[int, int] | None:
+        """Lowest and highest window x on the current screen, None without one."""
+        screens = [screen_info(s) for s in self.app.screens()]
+        win: QWidget = self.window
+        x, y = self._settled
+        return walk_range(x, y, win.width(), win.height(), screens)

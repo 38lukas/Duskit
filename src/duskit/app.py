@@ -8,6 +8,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from duskit.core.animation import Animator
+from duskit.core.behavior import Behavior
 from duskit.system import SystemClock, system_rng
 from duskit.ui.creature_window import CreatureWindow
 from duskit.ui.frame_driver import FrameDriver
@@ -33,7 +34,15 @@ def build(app: QApplication) -> CreatureWindow:
     window.move(start_position(window, app))
     tracker = ScreenTracker(app, window)
     tracker.refresh()
-    driver = FrameDriver(window, Animator(SystemClock(), system_rng()))
+    clock, rng = SystemClock(), system_rng()
+    driver = FrameDriver(
+        window,
+        Animator(clock, rng),
+        behavior=Behavior(clock, rng, window.x()),
+        walk_range=tracker.walk_range,
+        move_to=tracker.move_to,
+        position=lambda: tracker.settled,
+    )
     driver.start()
     return window
 

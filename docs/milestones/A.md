@@ -47,9 +47,9 @@
 **See:** Duskit stays on the taskbar when you change scaling
 
 ## M07 Walks
-- [ ] Pure state machine: idle, walk
-- [ ] Walk, stop, turn at screen edges; window moves along
-- [ ] Walk animation and facing
+- [x] Pure state machine: idle, walk
+- [x] Walk, stop, turn at screen edges; window moves along
+- [x] Walk animation and facing
 
 **See:** Duskit wanders along the taskbar
 
