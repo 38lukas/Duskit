@@ -2,6 +2,7 @@
 Newest first. One short line per change. New version per phase: A = 0.1, B = 0.2, C = 0.3, D = 0.4, E = 0.5, F = 1.0. Smaller changes and fixes go under the active version.
 
 ## 0.1 Creature (active)
+- 2026-11-30 M04 Blob looks alive: blinking, breathing, eyes follow the cursor
 - 2026-11-30 M03 Blob on screen: topmost click-through blob window, Quit menu
 - 2026-11-30 M02 One-command checks: `scripts/check.ps1`, import rules, VS Code setup
 - 2026-11-30 M01 Project runs: package skeleton, `duskit --version`

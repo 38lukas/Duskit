@@ -8,6 +8,7 @@ from pytestqt.qtbot import QtBot
 
 from duskit.app import build, start_position
 from duskit.ui.blob import BLOB_SIZE, BODY_COLOR, BlobWindow
+from duskit.ui.frame_driver import FrameDriver
 from duskit.ui.win32_style import (
     WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
@@ -97,6 +98,9 @@ def test_build_wires_quit_and_places_window_on_screen(
     area = app.primaryScreen().availableGeometry()
     assert window.pos() == start_position(window, app)
     assert area.contains(window.geometry())
+    driver = window.findChild(FrameDriver)
+    assert driver is not None
+    assert driver.timer.isActive()
 
 
 def test_no_activate_style_adds_bits() -> None:

@@ -25,10 +25,10 @@
 **See:** a blob over your windows; clicks beside it go through
 
 ## M04 Blob looks alive
-- [ ] Clock and Rng ports, frame timer
-- [ ] Blinking at random intervals
-- [ ] Eyes follow the cursor
-- [ ] Breathing squash and stretch
+- [x] Clock and Rng ports, frame timer
+- [x] Blinking at random intervals
+- [x] Eyes follow the cursor
+- [x] Breathing squash and stretch
 
 **See:** it blinks and watches your mouse
 

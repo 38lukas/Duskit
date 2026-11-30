@@ -5,7 +5,10 @@ import sys
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
 
+from duskit.core.animation import Animator
+from duskit.system import SystemClock, system_rng
 from duskit.ui.blob import BlobWindow
+from duskit.ui.frame_driver import FrameDriver
 
 
 def start_position(window: BlobWindow, app: QApplication) -> QPoint:
@@ -22,6 +25,8 @@ def build(app: QApplication) -> BlobWindow:
     window = BlobWindow()
     window.quit_requested.connect(app.quit)
     window.move(start_position(window, app))
+    driver = FrameDriver(window, Animator(SystemClock(), system_rng()))
+    driver.start()
     return window
 
 

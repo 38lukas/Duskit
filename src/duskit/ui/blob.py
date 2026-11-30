@@ -16,6 +16,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QMenu, QWidget
 
+from duskit.core.animation import BREATH_AMPLITUDE, Pose, breath_scale
 from duskit.ui.win32_style import make_no_activate
 
 BLOB_SIZE = 96
@@ -25,6 +26,10 @@ EYE_COLOR = QColor(250, 246, 255)
 PUPIL_COLOR = QColor(28, 22, 44)
 # Antialiased edge pixels sit up to ~1 px outside the path; keep them in the mask.
 MASK_MARGIN = 2.0
+# Breathing phases sampled for the static mask, which covers every body shape.
+MASK_SAMPLES = 16
+EYE_XS = (0.36, 0.64)
+EYE_Y = 0.48
 
 WINDOW_FLAGS = (
     Qt.WindowType.Tool
@@ -58,23 +63,44 @@ class BlobWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setFixedSize(size, size)
+        self.pose = Pose()
         self.setMask(self.hit_region())
 
-    def body_rect(self) -> QRectF:
-        inset = MASK_MARGIN + 1.0
-        return QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
+    def set_pose(self, pose: Pose) -> None:
+        if pose != self.pose:
+            self.pose = pose
+            self.update()
 
-    def body_path(self) -> QPainterPath:
-        return blob_path(self.body_rect())
+    def body_rect(self, pose: Pose | None = None) -> QRectF:
+        """Body for ``pose``, scaled around the bottom centre so the base stays
+        put. At rest it is shrunk so the largest breath still fits the window."""
+        if pose is None:
+            pose = self.pose
+        inset = MASK_MARGIN + 1.0
+        full = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
+        rest = 1.0 + BREATH_AMPLITUDE
+        w = full.width() / rest * pose.scale_x
+        h = full.height() / rest * pose.scale_y
+        return QRectF(full.center().x() - w / 2, full.bottom() - h, w, h)
+
+    def body_path(self, pose: Pose | None = None) -> QPainterPath:
+        return blob_path(self.body_rect(pose))
+
+    def eyes_center(self) -> QPointF:
+        """Midpoint between the eyes at rest, in widget coordinates."""
+        body = self.body_rect(Pose())
+        return QPointF(body.center().x(), body.y() + body.height() * EYE_Y)
 
     def hit_region(self) -> QRegion:
-        """Region that receives input: the body plus a thin antialiasing rim."""
+        """Region that receives input: every breathing shape plus a thin rim."""
         bitmap = QBitmap(self.size())
         bitmap.fill(Qt.GlobalColor.color0)
         painter = QPainter(bitmap)
         painter.setPen(QPen(Qt.GlobalColor.color1, 2.0 + MASK_MARGIN * 2))
         painter.setBrush(Qt.GlobalColor.color1)
-        painter.drawPath(self.body_path())
+        for i in range(MASK_SAMPLES):
+            sx, sy = breath_scale(i / MASK_SAMPLES, period=1.0)
+            painter.drawPath(self.body_path(Pose(scale_x=sx, scale_y=sy)))
         painter.end()
         return QRegion(bitmap)
 
@@ -104,14 +130,27 @@ class BlobWindow(QWidget):
         painter.end()
 
     def _paint_eyes(self, painter: QPainter) -> None:
+        pose = self.pose
         body = self.body_rect()
         eye_r = body.width() * 0.11
+        eye_ry = eye_r * 1.15 * pose.eye_open
         pupil_r = eye_r * 0.5
-        eye_y = body.y() + body.height() * 0.48
-        painter.setPen(Qt.PenStyle.NoPen)
-        for fx in (0.36, 0.64):
+        reach = eye_r - pupil_r
+        look = QPointF(pose.look_x * reach, pose.look_y * reach)
+        eye_y = body.y() + body.height() * EYE_Y
+        for fx in EYE_XS:
             centre = QPointF(body.x() + body.width() * fx, eye_y)
+            if eye_ry < 1.0:  # shut: a closed lid line
+                painter.setPen(QPen(PUPIL_COLOR, 1.5))
+                painter.drawLine(centre - QPointF(eye_r, 0), centre + QPointF(eye_r, 0))
+                continue
+            eye = QPainterPath()
+            eye.addEllipse(centre, eye_r, eye_ry)
+            painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(EYE_COLOR)
-            painter.drawEllipse(centre, eye_r, eye_r * 1.15)
+            painter.drawPath(eye)
+            painter.save()
+            painter.setClipPath(eye)
             painter.setBrush(PUPIL_COLOR)
-            painter.drawEllipse(centre + QPointF(0, eye_r * 0.2), pupil_r, pupil_r)
+            painter.drawEllipse(centre + look, pupil_r, pupil_r)
+            painter.restore()
