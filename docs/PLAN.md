@@ -1,15 +1,15 @@
 # PLAN
 Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
 
-**Status:** M04 done: blob blinks, breathes, eyes follow the cursor.
+**Status:** M04 done: Duskit blinks, breathes, eyes follow the cursor. Redesigned as a dusk salamander.
 **Next step:** M05.
 
 ## Milestones
 **A. Creature** (`docs/milestones/A.md`)
 - [x] M01 Project runs
 - [x] M02 One-command checks
-- [x] M03 Blob on screen
-- [x] M04 Blob looks alive
+- [x] M03 Duskit on screen
+- [x] M04 Duskit looks alive
 - [ ] M05 First exe
 - [ ] M06 Stands on the taskbar
 - [ ] M07 Walks
@@ -62,5 +62,6 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - D11 **Language:** Duskit always speaks English (lines, prompts, memory), even when the user writes German; small local models do better in English. UI texts come from one EN/DE table, switchable in settings.
 - D12 **Fullscreen:** foreground window rect vs its monitor, plus window class to exclude the desktop. Duskit hides for any fullscreen app, video included.
 - D13 **Name:** Duskit everywhere; package and exe are lowercase `duskit`. Creature name stays configurable.
-- D14 **Click-through:** window mask drawn from the blob path (+3 px for smooth edges), not `WS_EX_TRANSPARENT` toggling; no cursor polling, testable without a real cursor. Mask is set once as the union of all breathing shapes.
+- D14 **Click-through:** window mask drawn from the creature silhouette (+3 px for smooth edges), not `WS_EX_TRANSPARENT` toggling; no cursor polling, testable without a real cursor. Mask is set once as the union of all breathing shapes.
 - D15 **Animation:** pure `core/animation.py` turns Clock + Rng into a Pose; a ~30 fps QTimer in `ui/frame_driver.py` feeds it to the window.
+- D16 **Look:** own species, a dusk salamander, not based on an existing character. Art in `ui/creature_art.py` on a 100 x 100 canvas, window in `ui/creature_window.py`.

@@ -1,0 +1,156 @@
+import sys
+
+import pytest
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication
+from pytestqt.qtbot import QtBot
+
+from duskit.app import build, start_position
+from duskit.ui.creature_art import (
+    BELLY_COLOR,
+    BODY_COLOR,
+    FIN_COLOR,
+    GLOW_COLOR,
+)
+from duskit.ui.creature_window import CREATURE_SIZE, CreatureWindow
+from duskit.ui.frame_driver import FrameDriver
+from duskit.ui.win32_style import (
+    WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW,
+    make_no_activate,
+    no_activate_style,
+)
+
+
+@pytest.fixture
+def creature(qtbot: QtBot) -> CreatureWindow:
+    window = CreatureWindow()
+    qtbot.addWidget(window)
+    return window
+
+
+def test_window_is_frameless_topmost_tool_without_focus(
+    creature: CreatureWindow,
+) -> None:
+    flags = creature.windowFlags()
+    for flag in (
+        Qt.WindowType.Tool,
+        Qt.WindowType.FramelessWindowHint,
+        Qt.WindowType.WindowStaysOnTopHint,
+        Qt.WindowType.WindowDoesNotAcceptFocus,
+    ):
+        assert flags & flag == flag
+    assert creature.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert creature.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+    assert creature.focusPolicy() == Qt.FocusPolicy.NoFocus
+    assert creature.width() == creature.height() == CREATURE_SIZE
+
+
+def test_showing_does_not_steal_focus(qtbot: QtBot, creature: CreatureWindow) -> None:
+    creature.show()
+    qtbot.waitExposed(creature)
+    assert not creature.isActiveWindow()
+    assert QApplication.activeWindow() is not creature
+
+
+def test_mask_covers_body_but_not_corners(creature: CreatureWindow) -> None:
+    mask = creature.mask()
+    centre = creature.rect().center()
+    assert mask.contains(centre)
+    assert mask.contains(QPoint(centre.x(), creature.height() - 6))
+    for corner in (
+        QPoint(0, 0),
+        QPoint(creature.width() - 1, 0),
+        QPoint(0, creature.height() - 1),
+        QPoint(creature.width() - 1, creature.height() - 1),
+    ):
+        assert not mask.contains(corner)
+
+
+def test_painted_pixels_stay_inside_mask(creature: CreatureWindow) -> None:
+    image = QImage(creature.size(), QImage.Format.Format_ARGB32)
+    image.fill(Qt.GlobalColor.transparent)
+    mask = creature.mask()
+    creature.clearMask()  # render unclipped, so the check is not tautological
+    creature.render(image)
+    painted = 0
+    for y in range(image.height()):
+        for x in range(image.width()):
+            if image.pixelColor(x, y).alpha() > 0:
+                painted += 1
+                assert mask.contains(QPoint(x, y)), (x, y)
+    assert painted > 0
+    for x, y, color in (
+        (50, 34, BODY_COLOR),
+        (50, 85, BELLY_COLOR),
+        (18, 17, FIN_COLOR),
+        (82, 17, FIN_COLOR),
+        (93, 71, GLOW_COLOR),
+    ):
+        spot = creature.art_transform().map(QPointF(x, y)).toPoint()
+        assert image.pixelColor(spot) == color, (x, y)
+
+
+def test_context_menu_quit_emits_quit_requested(
+    qtbot: QtBot, creature: CreatureWindow
+) -> None:
+    menu = creature.build_menu()
+    actions = menu.actions()
+    assert [a.text() for a in actions] == ["Quit"]
+    with qtbot.waitSignal(creature.quit_requested, timeout=1000):
+        actions[0].trigger()
+
+
+def test_build_wires_quit_and_places_window_on_screen(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = QApplication.instance()
+    assert isinstance(app, QApplication)
+    quits: list[bool] = []
+    monkeypatch.setattr(app, "quit", lambda: quits.append(True))
+    window = build(app)
+    qtbot.addWidget(window)
+    window.build_menu().actions()[0].trigger()
+    assert quits == [True]
+    area = app.primaryScreen().availableGeometry()
+    assert window.pos() == start_position(window, app)
+    assert area.contains(window.geometry())
+    driver = window.findChild(FrameDriver)
+    assert driver is not None
+    assert driver.timer.isActive()
+
+
+def test_no_activate_style_adds_bits() -> None:
+    style = no_activate_style(0x100)
+    assert style & WS_EX_NOACTIVATE
+    assert style & WS_EX_TOOLWINDOW
+    assert style & 0x100
+
+
+def test_make_no_activate_ignores_null_handle() -> None:
+    assert make_no_activate(0) is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Win32 only")
+def test_shown_window_has_no_activate_style(
+    qtbot: QtBot, creature: CreatureWindow
+) -> None:
+    import ctypes
+
+    creature.show()
+    qtbot.waitExposed(creature)
+    user32 = ctypes.WinDLL("user32")
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    user32.GetWindowLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    ex_style = int(user32.GetWindowLongPtrW(int(creature.winId()), -20))
+    assert ex_style & WS_EX_NOACTIVATE
+    assert ex_style & WS_EX_TOOLWINDOW
+
+
+def test_gaps_in_the_silhouette_pass_clicks(creature: CreatureWindow) -> None:
+    mask = creature.mask()
+    # Left of the body below the fin, and between the head and the tail glow.
+    for x, y in ((8, 75), (95, 56)):
+        spot = creature.art_transform().map(QPointF(x, y)).toPoint()
+        assert not mask.contains(spot), (x, y)

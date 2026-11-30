@@ -3,7 +3,7 @@ Windows 11 desktop creature ("Duskit") on the taskbar, with a local Ollama perso
 
 **Core principle:** AI is the personality, not the brain. Deterministic code does movement, moods and reactions. The LLM only returns a short line, an emotion, an action and an optional fact to remember. Everything works without Ollama.
 
-**Duskit:** original blob drawn in code, no external art. Slightly sarcastic, warm underneath, always speaks English, max 120 characters per line. The UI is available in English and German.
+**Duskit:** original dusk salamander (frilled fins, big shiny eyes, glowing tail tip) drawn in code, no external art. Slightly sarcastic, warm underneath, always speaks English, max 120 characters per line. The UI is available in English and German.
 
 ## Workflow
 - `docs/PLAN.md`: status, decisions, next step. Tasks: `docs/milestones/<phase>.md`; read only the current milestone's section.

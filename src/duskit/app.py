@@ -7,11 +7,11 @@ from PySide6.QtWidgets import QApplication
 
 from duskit.core.animation import Animator
 from duskit.system import SystemClock, system_rng
-from duskit.ui.blob import BlobWindow
+from duskit.ui.creature_window import CreatureWindow
 from duskit.ui.frame_driver import FrameDriver
 
 
-def start_position(window: BlobWindow, app: QApplication) -> QPoint:
+def start_position(window: CreatureWindow, app: QApplication) -> QPoint:
     """Bottom-right of the primary screen's work area, just above the taskbar."""
     area = app.primaryScreen().availableGeometry()
     margin = 24
@@ -21,8 +21,8 @@ def start_position(window: BlobWindow, app: QApplication) -> QPoint:
     )
 
 
-def build(app: QApplication) -> BlobWindow:
-    window = BlobWindow()
+def build(app: QApplication) -> CreatureWindow:
+    window = CreatureWindow()
     window.quit_requested.connect(app.quit)
     window.move(start_position(window, app))
     driver = FrameDriver(window, Animator(SystemClock(), system_rng()))

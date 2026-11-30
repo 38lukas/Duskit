@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject, QPoint, QTimer
 from PySide6.QtGui import QCursor
 
 from duskit.core.animation import Animator
-from duskit.ui.blob import BlobWindow
+from duskit.ui.creature_window import CreatureWindow
 
 FRAME_MS = 33  # ~30 fps; plenty for idle motion, cheap on CPU
 
@@ -14,7 +14,7 @@ FRAME_MS = 33  # ~30 fps; plenty for idle motion, cheap on CPU
 class FrameDriver(QObject):
     def __init__(
         self,
-        window: BlobWindow,
+        window: CreatureWindow,
         animator: Animator,
         cursor_pos: Callable[[], QPoint] = QCursor.pos,
         interval_ms: int = FRAME_MS,

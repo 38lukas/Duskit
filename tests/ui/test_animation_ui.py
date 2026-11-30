@@ -10,7 +10,8 @@ from duskit.core.animation import (
     Animator,
     Pose,
 )
-from duskit.ui.blob import EYE_COLOR, PUPIL_COLOR, BlobWindow
+from duskit.ui.creature_art import EYE_COLOR, PUPIL_COLOR
+from duskit.ui.creature_window import CreatureWindow
 from duskit.ui.frame_driver import FRAME_MS, FrameDriver
 
 
@@ -28,16 +29,16 @@ class FakeRng:
 
 
 @pytest.fixture
-def blob(qtbot: QtBot) -> BlobWindow:
-    window = BlobWindow()
+def creature(qtbot: QtBot) -> CreatureWindow:
+    window = CreatureWindow()
     qtbot.addWidget(window)
     return window
 
 
-def render(blob: BlobWindow) -> QImage:
-    image = QImage(blob.size(), QImage.Format.Format_ARGB32)
+def render(creature: CreatureWindow) -> QImage:
+    image = QImage(creature.size(), QImage.Format.Format_ARGB32)
     image.fill(Qt.GlobalColor.transparent)
-    blob.render(image)
+    creature.render(image)
     return image
 
 
@@ -60,11 +61,11 @@ POSES = [
 
 
 @pytest.mark.parametrize("pose", POSES)
-def test_every_pose_stays_inside_the_mask(blob: BlobWindow, pose: Pose) -> None:
-    mask = blob.mask()
-    blob.clearMask()  # render unclipped, so the check is not tautological
-    blob.set_pose(pose)
-    image = render(blob)
+def test_every_pose_stays_inside_the_mask(creature: CreatureWindow, pose: Pose) -> None:
+    mask = creature.mask()
+    creature.clearMask()  # render unclipped, so the check is not tautological
+    creature.set_pose(pose)
+    image = render(creature)
     painted = 0
     for y in range(image.height()):
         for x in range(image.width()):
@@ -74,23 +75,23 @@ def test_every_pose_stays_inside_the_mask(blob: BlobWindow, pose: Pose) -> None:
     assert painted > 0
 
 
-def test_stretch_keeps_base_and_grows_upwards(blob: BlobWindow) -> None:
-    rest = blob.body_rect(Pose())
-    tall = blob.body_rect(Pose(scale_x=1 - A, scale_y=1 + A))
+def test_stretch_keeps_base_and_grows_upwards(creature: CreatureWindow) -> None:
+    rest = creature.body_rect(Pose())
+    tall = creature.body_rect(Pose(scale_x=1 - A, scale_y=1 + A))
     assert tall.bottom() == pytest.approx(rest.bottom())
     assert tall.top() < rest.top()
     assert tall.width() < rest.width()
     assert tall.center().x() == pytest.approx(rest.center().x())
 
 
-def test_closed_eyes_show_no_eye_white(blob: BlobWindow) -> None:
-    assert count_color(render(blob), EYE_COLOR) > 0
-    blob.set_pose(Pose(eye_open=0.0))
-    assert count_color(render(blob), EYE_COLOR) == 0
+def test_closed_eyes_show_no_eye_white(creature: CreatureWindow) -> None:
+    assert count_color(render(creature), EYE_COLOR) > 0
+    creature.set_pose(Pose(eye_open=0.0))
+    assert count_color(render(creature), EYE_COLOR) == 0
 
 
-def pupil_centroid_x(blob: BlobWindow) -> float:
-    image = render(blob)
+def pupil_centroid_x(creature: CreatureWindow) -> float:
+    image = render(creature)
     xs = [
         x
         for y in range(image.height())
@@ -101,43 +102,66 @@ def pupil_centroid_x(blob: BlobWindow) -> float:
     return sum(xs) / len(xs)
 
 
-def test_pupils_move_towards_look_direction(blob: BlobWindow) -> None:
-    blob.set_pose(Pose(look_x=-1.0))
-    left = pupil_centroid_x(blob)
-    blob.set_pose(Pose(look_x=1.0))
-    right = pupil_centroid_x(blob)
+def test_pupils_move_towards_look_direction(creature: CreatureWindow) -> None:
+    creature.set_pose(Pose(look_x=-1.0))
+    left = pupil_centroid_x(creature)
+    creature.set_pose(Pose(look_x=1.0))
+    right = pupil_centroid_x(creature)
     assert right > left + 2
 
 
-def test_set_pose_only_replaces_on_change(blob: BlobWindow) -> None:
+def test_set_pose_only_replaces_on_change(creature: CreatureWindow) -> None:
     pose = Pose(eye_open=0.5)
-    blob.set_pose(pose)
-    assert blob.pose is pose
-    blob.set_pose(Pose(eye_open=0.5))
-    assert blob.pose is pose
+    creature.set_pose(pose)
+    assert creature.pose is pose
+    creature.set_pose(Pose(eye_open=0.5))
+    assert creature.pose is pose
 
 
-def test_frame_driver_feeds_cursor_offset_and_time(blob: BlobWindow) -> None:
+def test_frame_driver_feeds_cursor_offset_and_time(creature: CreatureWindow) -> None:
     clock = FakeClock()
-    eyes = blob.mapToGlobal(blob.eyes_center().toPoint())
+    eyes = creature.mapToGlobal(creature.eyes_center().toPoint())
     cursor = eyes + QPoint(1000, 0)
-    driver = FrameDriver(blob, Animator(clock, FakeRng()), cursor_pos=lambda: cursor)
+    driver = FrameDriver(
+        creature, Animator(clock, FakeRng()), cursor_pos=lambda: cursor
+    )
     driver.step()
-    assert blob.pose.look_x == pytest.approx(1.0)
-    assert blob.pose.look_y == pytest.approx(0.0)
-    assert blob.pose.eye_open == 1.0
+    assert creature.pose.look_x == pytest.approx(1.0)
+    assert creature.pose.look_y == pytest.approx(0.0)
+    assert creature.pose.eye_open == 1.0
     clock.t = BLINK_MIN_GAP + BLINK_DURATION / 2
     cursor = eyes + QPoint(0, -1000)
     driver.step()
-    assert blob.pose.look_y == pytest.approx(-1.0)
-    assert blob.pose.eye_open == pytest.approx(0.0)
+    assert creature.pose.look_y == pytest.approx(-1.0)
+    assert creature.pose.eye_open == pytest.approx(0.0)
 
 
-def test_frame_driver_timer_runs_at_modest_rate(qtbot: QtBot, blob: BlobWindow) -> None:
+def test_frame_driver_timer_runs_at_modest_rate(
+    qtbot: QtBot, creature: CreatureWindow
+) -> None:
     clock = FakeClock()
-    driver = FrameDriver(blob, Animator(clock, FakeRng()), cursor_pos=QPoint)
+    driver = FrameDriver(creature, Animator(clock, FakeRng()), cursor_pos=QPoint)
     assert driver.timer.interval() == FRAME_MS >= 30
     driver.start()
     assert driver.timer.isActive()
     clock.t = 0.9
-    qtbot.waitUntil(lambda: blob.pose.scale_y > 1.0, timeout=1000)
+    qtbot.waitUntil(lambda: creature.pose.scale_y > 1.0, timeout=1000)
+
+
+def pupil_centroid_y(creature: CreatureWindow) -> float:
+    image = render(creature)
+    ys = [
+        y
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixelColor(x, y) == PUPIL_COLOR
+    ]
+    assert ys
+    return sum(ys) / len(ys)
+
+
+def test_pupils_move_up_and_down(creature: CreatureWindow) -> None:
+    creature.set_pose(Pose(look_y=-1.0))
+    up = pupil_centroid_y(creature)
+    creature.set_pose(Pose(look_y=1.0))
+    assert pupil_centroid_y(creature) > up + 2

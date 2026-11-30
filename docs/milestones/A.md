@@ -15,16 +15,16 @@
 
 **See:** a green run; a forbidden import turns it red
 
-## M03 Blob on screen
+## M03 Duskit on screen
 - [x] Small frameless, translucent, topmost window, no taskbar entry
 - [x] Never takes focus
-- [x] QPainter blob
+- [x] QPainter creature
 - [x] Transparent pixels pass clicks
 - [x] Right-click menu: Quit
 
-**See:** a blob over your windows; clicks beside it go through
+**See:** Duskit over your windows; clicks beside it go through
 
-## M04 Blob looks alive
+## M04 Duskit looks alive
 - [x] Clock and Rng ports, frame timer
 - [x] Blinking at random intervals
 - [x] Eyes follow the cursor
