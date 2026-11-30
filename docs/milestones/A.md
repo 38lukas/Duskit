@@ -1,9 +1,9 @@
 # A. Creature
 
 ## M01 Project runs
-- [ ] pyproject (D13, version 0.1.0), Python 3.12 pin, `uv.lock`, .gitignore
-- [ ] Package skeleton; remove `.gitkeep` files as folders fill
-- [ ] `__main__.py` with `--version`
+- [x] pyproject (D13, version 0.1.0), Python 3.12 pin, `uv.lock`, .gitignore
+- [x] Package skeleton; remove `.gitkeep` files as folders fill
+- [x] `__main__.py` with `--version`
 
 **See:** `uv run duskit --version`
 
