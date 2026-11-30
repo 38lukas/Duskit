@@ -1,0 +1,31 @@
+# Duskit
+Windows 11 desktop creature ("Duskit") on the taskbar, with a local Ollama personality. Repo root = project root.
+
+**Core principle:** AI is the personality, not the brain. Deterministic code does movement, moods and reactions. The LLM only returns a short line, an emotion, an action and an optional fact to remember. Everything works without Ollama.
+
+**Duskit:** original blob drawn in code, no external art. Slightly sarcastic, warm underneath, always speaks English, max 120 characters per line. The UI is available in English and German.
+
+## Workflow
+- `PLAN.md` is the source of truth. Read only its Decisions and the current milestone (grep `## M07`), never the whole file.
+- Do one milestone per request unless given a range. Never pass a `PAUSE` without the user's OK.
+- Loop: `worker` builds, `reviewer` checks, worker fixes. Repeat until PASS (max 3 rounds, then ask the user).
+- After PASS: tick the boxes, commit `M07: <title>` locally, tell the user how to see it, stop. Never push.
+
+## Stack
+Python 3.12, uv, src layout, committed lockfile. PySide6, httpx, pydantic v2, pydantic-settings, psutil, platformdirs. Dev: pytest, pytest-qt, pytest-cov, ruff, mypy strict, import-linter, PyInstaller. No other runtime dependency without asking.
+
+## Layout (`src/duskit/`)
+`__main__.py` entry, CLI flags | `app.py` all wiring | `core/` pure logic | `ports/` Protocols (Clock, Rng, Sensors, Brain, MemoryStore) | `ai/` Ollama | `sensors/` Win32, psutil | `storage/` settings, memory | `ui/` Qt | `assets/` fallback lines, icon
+
+## Rules
+- `core` and `ports` never import Qt, httpx, psutil, ctypes or Win32 code (import-linter).
+- Inject time and randomness. No global mutable state.
+- Never block the UI thread.
+- Privacy: no telemetry. AI requests go only to 127.0.0.1. Never read window titles, keystrokes or screen contents. Never log chat or memory text.
+- Every behavior ships with its test (UI via pytest-qt). Default tests need no Ollama, network or GPU; real-Ollama tests are marked `ollama` and skipped. `core/` coverage >= 90%.
+- Never weaken a test to make it pass.
+
+## Commands (from M02)
+- Run: `uv run duskit`
+- All checks: `powershell -File packaging/build.ps1 -CheckOnly`
+- Full build: `powershell -File packaging/build.ps1`
