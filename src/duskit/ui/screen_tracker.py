@@ -6,7 +6,13 @@ from typing import Any
 from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtWidgets import QWidget
 
-from duskit.core.geometry import Rect, ScreenInfo, place_on_ground, walk_range
+from duskit.core.geometry import (
+    Placement,
+    Rect,
+    ScreenInfo,
+    place_on_ground,
+    walk_range,
+)
 from duskit.ui.creature_window import FEET_BELOW, CreatureWindow
 
 COALESCE_MS = 50
@@ -46,6 +52,7 @@ class ScreenTracker(QObject):
         self.window = window
         self._connected: list[Any] = []
         self._settled = (window.x(), window.y())
+        self.airborne = False
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(coalesce_ms)
@@ -95,14 +102,27 @@ class ScreenTracker(QObject):
         """Where Duskit last put himself; unaffected by OS window shuffling."""
         return self._settled
 
-    def refresh(self) -> None:
-        """Stand on the ground of the screen nearest the settled position."""
+    def set_airborne(self, airborne: bool) -> None:
+        """While airborne, refresh() keeps the height: he falls to the new floor."""
+        self.airborne = airborne
+
+    def _placement(self) -> Placement | None:
         screens = [screen_info(s) for s in self.app.screens()]
         win: QWidget = self.window
         x, y = self._settled
-        placed = place_on_ground(x, y, win.width(), win.height(), FEET_BELOW, screens)
+        return place_on_ground(x, y, win.width(), win.height(), FEET_BELOW, screens)
+
+    def refresh(self) -> None:
+        """Stand on the ground of the screen nearest the settled position; in
+        the air only keep x inside the work area."""
+        placed = self._placement()
         if placed is not None:
-            self.move_to(placed.x, placed.y)
+            self.move_to(placed.x, self._settled[1] if self.airborne else placed.y)
+
+    def floor_y(self) -> int | None:
+        """Window y that puts the feet on the ground here, None without a screen."""
+        placed = self._placement()
+        return None if placed is None else placed.y
 
     def walk_range(self) -> tuple[int, int] | None:
         """Lowest and highest window x on the current screen, None without one."""

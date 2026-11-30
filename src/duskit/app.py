@@ -10,22 +10,22 @@ from PySide6.QtWidgets import QApplication
 from duskit.core.animation import Animator
 from duskit.core.behavior import Behavior
 from duskit.system import SystemClock, system_rng
-from duskit.ui.creature_window import CreatureWindow
+from duskit.ui.creature_window import FEET_BELOW, CreatureWindow
 from duskit.ui.frame_driver import FrameDriver
 from duskit.ui.screen_tracker import ScreenTracker
 
 
 def start_position(window: CreatureWindow, app: QApplication) -> QPoint:
-    """Bottom-right of the primary screen's work area, just above the taskbar."""
+    """Top of the primary screen's work area, near its right edge, where he drops
+    in from. A work area too short for him starts on the ground instead, so no
+    frame ever shows him over the taskbar."""
     screen = app.primaryScreen()
     if screen is None:  # no screen yet; the tracker places him when one appears
         return QPoint(0, 0)
     area = screen.availableGeometry()
     margin = 24
-    return QPoint(
-        area.right() - window.width() - margin,
-        area.bottom() - window.height() + 1,
-    )
+    ground = area.y() + area.height() + FEET_BELOW - window.height()
+    return QPoint(area.right() - window.width() - margin, min(area.y(), ground))
 
 
 def build(app: QApplication) -> CreatureWindow:
@@ -33,15 +33,20 @@ def build(app: QApplication) -> CreatureWindow:
     window.quit_requested.connect(app.quit)
     window.move(start_position(window, app))
     tracker = ScreenTracker(app, window)
+    tracker.set_airborne(True)  # refresh keeps the drop height, only fixes x
     tracker.refresh()
     clock, rng = SystemClock(), system_rng()
+    behavior = Behavior(clock, rng, window.x(), window.y())
+    behavior.drop(window.x(), window.y())
     driver = FrameDriver(
         window,
         Animator(clock, rng),
-        behavior=Behavior(clock, rng, window.x()),
+        behavior=behavior,
         walk_range=tracker.walk_range,
         move_to=tracker.move_to,
         position=lambda: tracker.settled,
+        floor=tracker.floor_y,
+        set_airborne=tracker.set_airborne,
     )
     driver.start()
     return window

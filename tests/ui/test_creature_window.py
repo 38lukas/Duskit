@@ -119,12 +119,17 @@ def test_build_wires_quit_and_places_window_on_screen(
     assert quits == [True]
     area = app.primaryScreen().availableGeometry()
     assert window.x() == start_position(window, app).x()
-    # Hit mask stays inside the work area; the feet stand on its bottom edge.
+    # Hit mask stays inside the work area; he drops in from its top edge.
     assert area.contains(window.mask().boundingRect().translated(window.pos()))
-    assert window.y() + painted_bottom(window) == area.bottom() + 1
+    assert window.y() == start_position(window, app).y() == area.y()
     driver = window.findChild(FrameDriver)
     assert driver is not None
     assert driver.timer.isActive()
+
+
+def area_bottom(app: QApplication) -> int:
+    area = app.primaryScreen().availableGeometry()
+    return area.y() + area.height()
 
 
 def test_no_activate_style_adds_bits() -> None:
@@ -225,11 +230,17 @@ def test_build_walks_and_keeps_the_settled_position(
     driver = window.findChild(FrameDriver)
     tracker = window.findChild(ScreenTracker)
     assert driver is not None and tracker is not None
+    for _ in range(600):  # he drops in first; walking starts after landing
+        if not tracker.airborne:
+            break
+        clock.t += 0.033
+        driver.step()
+    assert not tracker.airborne
+    assert window.y() + painted_bottom(window) == area_bottom(app)
     start = window.x()
+    clock.t += 3.0
     driver.step()
-    clock.t = 3.0
-    driver.step()
-    clock.t = 3.1
+    clock.t += 0.1
     driver.step()
     assert window.x() > start
     assert tracker.settled == (window.x(), window.y())
@@ -237,7 +248,7 @@ def test_build_walks_and_keeps_the_settled_position(
     tracker.refresh()  # a screen change must not undo the walk
     assert window.x() == moved
     window.move(moved - 200, window.y())  # the OS shoves the window sideways
-    clock.t = 3.2
+    clock.t += 0.1
     driver.step()
     assert tracker.settled[0] >= moved  # the driver went by the settled position
 

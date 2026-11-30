@@ -54,9 +54,9 @@
 **See:** Duskit wanders along the taskbar
 
 ## M08 Falls and bounces
-- [ ] Pure physics: gravity, bounce, walls
-- [ ] Fall state, landing squash
-- [ ] Start by dropping in from the top
+- [x] Pure physics: gravity, bounce, walls
+- [x] Fall state, landing squash
+- [x] Start by dropping in from the top
 
 **See:** Duskit drops in and bounces
 

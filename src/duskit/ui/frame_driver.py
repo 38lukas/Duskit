@@ -23,6 +23,8 @@ class FrameDriver(QObject):
         walk_range: Callable[[], tuple[int, int] | None] = lambda: None,
         move_to: Callable[[int, int], None] | None = None,
         position: Callable[[], tuple[int, int]] | None = None,
+        floor: Callable[[], int | None] = lambda: None,
+        set_airborne: Callable[[bool], None] = lambda _: None,
     ) -> None:
         super().__init__(window)
         self._window = window
@@ -33,6 +35,8 @@ class FrameDriver(QObject):
         self._move_to = move_to or window.move
         # Where he stands by his own account, not what the OS did to the window.
         self._position = position or (lambda: (window.x(), window.y()))
+        self._floor = floor
+        self._set_airborne = set_airborne
         self.timer = QTimer(self)
         self.timer.setInterval(interval_ms)
         self.timer.timeout.connect(self.step)
@@ -43,15 +47,20 @@ class FrameDriver(QObject):
     def step(self) -> None:
         facing = -1
         phase: float | None = None
+        squash = 0.0
         if self._behavior is not None:
             bounds = self._walk_range()
             if bounds is not None:
                 x, y = self._position()
-                motion = self._behavior.tick(x, *bounds)
-                if motion.x != x:
-                    self._move_to(motion.x, y)
+                motion = self._behavior.tick(x, *bounds, y, self._floor())
+                if (motion.x, motion.y) != (x, y):
+                    self._move_to(motion.x, motion.y)
+                self._set_airborne(motion.mode is Mode.FALL)
                 facing = motion.facing
+                squash = motion.squash
                 phase = motion.phase if motion.mode is Mode.WALK else None
         eyes = self._window.mapToGlobal(self._window.eyes_center().toPoint())
         delta = self._cursor_pos() - eyes
-        self._window.set_pose(self._animator.tick(delta.x(), delta.y(), facing, phase))
+        self._window.set_pose(
+            self._animator.tick(delta.x(), delta.y(), facing, phase, squash)
+        )

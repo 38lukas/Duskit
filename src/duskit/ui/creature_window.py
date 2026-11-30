@@ -16,7 +16,13 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QMenu, QWidget
 
-from duskit.core.animation import BREATH_AMPLITUDE, WALK_TILT, Pose, breath_scale
+from duskit.core.animation import (
+    BREATH_AMPLITUDE,
+    WALK_TILT,
+    Pose,
+    breath_scale,
+    deform,
+)
 from duskit.ui.creature_art import (
     CANVAS,
     EYE_Y,
@@ -38,6 +44,8 @@ MASK_SAMPLES = 16
 FEET_BELOW = 3
 # Foot offset from the body centre, relative to body width (with margin).
 FOOT_SPAN = 0.15
+# Squash (+) and stretch (-) steps sampled for the mask, upright only.
+MASK_DEFORMS = tuple(i / 6 for i in range(-6, 7))
 MASK_TILTS = (-WALK_TILT, -WALK_TILT / 2, 0.0, WALK_TILT / 2, WALK_TILT)
 
 WINDOW_FLAGS = (
@@ -113,7 +121,7 @@ class CreatureWindow(QWidget):
 
     def hit_region(self, facing: int = -1) -> QRegion:
         """Region that receives input while facing ``facing``: every breathing
-        shape and walk tilt, plus a thin rim."""
+        shape, walk tilt, squash and stretch, plus a thin rim."""
         bitmap = QBitmap(self.size())
         bitmap.fill(Qt.GlobalColor.color0)
         painter = QPainter(bitmap)
@@ -128,6 +136,11 @@ class CreatureWindow(QWidget):
                 transform = self.art_transform(Pose(scale_x=sx, scale_y=sy, tilt=tilt))
                 for part in silhouette:
                     painter.drawPath(transform.map(part))
+        for q in MASK_DEFORMS:
+            sx, sy = deform(q)
+            transform = self.art_transform(Pose(scale_x=sx, scale_y=sy))
+            for part in silhouette:
+                painter.drawPath(transform.map(part))
         painter.end()
         # Nothing below the feet: that strip may overlap the taskbar.
         above_ground = QRegion(0, 0, self.width(), self.height() - FEET_BELOW)

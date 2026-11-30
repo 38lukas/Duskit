@@ -2,6 +2,7 @@
 Newest first. One short line per change. New version per phase: A = 0.1, B = 0.2, C = 0.3, D = 0.4, E = 0.5, F = 1.0. Smaller changes and fixes go under the active version.
 
 ## 0.1 Creature (active)
+- 2026-11-30 M08 Falls and bounces: drops in from the top, bounces, squashes on landing
 - 2026-11-30 M07 Walks: wanders along the taskbar, turns at screen edges, faces where it goes
 - 2026-11-30 M06 Stands on the taskbar: follows scaling, taskbar and monitor changes
 - 2026-11-30 M05 First exe: PyInstaller build, icon, pyside6-essentials
