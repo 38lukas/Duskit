@@ -1,0 +1,10 @@
+# Changelog
+Newest first. One short line per change. New version per phase: A = 0.1, B = 0.2, C = 0.3, D = 0.4, E = 0.5, F = 1.0. Smaller changes and fixes go under the active version.
+
+## 0.0 Setup (active)
+- 2026-11-30 Folder structure, CLAUDE.md, worker and reviewer agents
+- 2026-11-30 Plan with 34 milestones, one task file per phase
+- 2026-11-30 Renamed to Duskit; speaks English, UI in EN/DE
+- 2026-11-30 Token rules, read denials
+- 2026-11-30 Pyright LSP plugin, RTK hook (`git`, `uv run` only)
+- 2026-11-30 Changelog

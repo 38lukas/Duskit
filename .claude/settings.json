@@ -8,7 +8,32 @@
       "Read(./.venv/**)",
       "Read(./htmlcov/**)",
       "Read(./.coverage*)",
-      "Read(./coverage.*)"
+      "Read(./coverage.*)",
+      "Bash(rtk read *)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude",
+            "if": "Bash(git *)",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "rtk hook claude",
+            "if": "Bash(uv run *)",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "pyright-lsp@anthropic-plugin-directory": true
   }
 }

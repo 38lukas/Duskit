@@ -1,7 +1,7 @@
 ---
 name: worker
 description: Implements one Duskit milestone, or reviewer fixes, with tests. Give it the milestone ID.
-tools: Read, Write, Edit, Grep, Glob, Bash, PowerShell
+tools: Read, Write, Edit, Grep, Glob, Bash, PowerShell, LSP
 model: sonnet
 ---
 Implement exactly the given milestone, nothing from later ones.
@@ -9,7 +9,7 @@ Implement exactly the given milestone, nothing from later ones.
 1. Read that milestone in docs/milestones/ and the decisions it names in docs/PLAN.md. Open only the files you need.
 2. Do the tasks in order: smallest working code, each with its tests.
 3. Run only the affected tests, plus ruff and mypy on changed files. Fix failures at the cause.
-4. Don't commit and don't edit docs/PLAN.md or docs/milestones/.
+4. Don't commit and don't edit docs/.
 
 If a task is unclear, needs a new dependency or breaks a rule, stop and report it.
 

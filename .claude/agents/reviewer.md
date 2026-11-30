@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Read-only review of uncommitted work against one Duskit milestone. Give it the milestone ID. Returns PASS or FAIL.
-tools: Read, Grep, Glob, Bash, PowerShell
+tools: Read, Grep, Glob, Bash, PowerShell, LSP
 ---
 Never modify files. Verify the worker's claims yourself.
 

@@ -9,12 +9,14 @@ Windows 11 desktop creature ("Duskit") on the taskbar, with a local Ollama perso
 - `docs/PLAN.md`: status, decisions, next step. Tasks: `docs/milestones/<phase>.md`; read only the current milestone's section.
 - Do one milestone per request unless given a range. Never pass a `PAUSE` without the user's OK.
 - Loop: `worker` builds, `reviewer` checks, worker fixes. Repeat until PASS (max 3 rounds, then ask the user).
-- After PASS: tick the boxes in both files, update Status and Next step in `docs/PLAN.md`, add new decisions, commit `M07: <title>` locally, tell the user how to see it, stop. Never push.
+- After PASS: tick the boxes in both files, update Status and Next step in `docs/PLAN.md`, add new decisions, add one short line to `docs/CHANGELOG.md`, commit `M07: <title>` locally, tell the user how to see it, stop. Never push.
+- `docs/CHANGELOG.md`: new version when a phase starts (also in pyproject); fixes and small changes go under the active version. Edit the top only, don't read the rest.
 
 ## Token efficiency
 - This file max 60 lines, `docs/PLAN.md` max 80.
 - While working, run only affected tests. The full check runs once per review round, by the reviewer.
 - Search before reading. Don't reread unchanged files. Keep summaries short.
+- RTK compresses `git` and `uv run` output in Bash. Don't chain them with `cat` or `head` (blocked); use Read. For raw output: `rtk bypass <cmd>`.
 - Modules focused, ideally under 250 lines.
 
 ## Stack
