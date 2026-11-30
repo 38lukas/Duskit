@@ -1,0 +1,64 @@
+# PLAN
+Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
+
+**Status:** planning done, no code yet.
+**Next step:** M01.
+
+## Milestones
+**A. Creature** (`docs/milestones/A.md`)
+- [ ] M01 Project runs
+- [ ] M02 One-command checks
+- [ ] M03 Blob on screen
+- [ ] M04 Blob looks alive
+- [ ] M05 First exe
+- [ ] M06 Stands on the taskbar
+- [ ] M07 Walks
+- [ ] M08 Falls and bounces
+- [ ] M09 Drag and throw
+- [ ] M10 Tray
+- PAUSE 1: user tries the creature
+**B. Character** (`docs/milestones/B.md`)
+- [ ] M11 Expressions
+- [ ] M12 Petting
+- [ ] M13 Speech bubble
+- [ ] M14 Moods
+- [ ] M15 Sleeps
+- [ ] M16 Panics
+- [ ] M17 Grumpy at night
+- [ ] M18 Low CPU use
+**C. Good desktop citizen** (`docs/milestones/C.md`)
+- [ ] M19 Game mode
+- [ ] M20 Settings
+- [ ] M21 System integration
+**D. AI (Ollama already running)** (`docs/milestones/D.md`)
+- [ ] M22 Chat window
+- [ ] M23 Real answers
+- [ ] M24 Answers move Duskit
+- [ ] M25 AI reactions
+- [ ] M26 Memory
+- [ ] M27 Memory window
+- [ ] M28 AI-aware game mode
+**E. Ollama lifecycle** (`docs/milestones/E.md`)
+- [ ] M29 Status
+- [ ] M30 Auto start and stop
+- [ ] M31 Install help
+- [ ] M32 Model download
+- PAUSE 2: user tries the chat
+**F. Ship** (`docs/milestones/F.md`)
+- [ ] M33 Self-test
+- [ ] M34 Done
+
+## Decisions
+- D1 **Order:** vertical slices, not layers. Core logic arrives with the feature that shows it. First exe at M05, since packaging problems are costly to find late.
+- D2 **Model:** `ministral-3:3b` (3.0 GB, instruct). Not a thinking model, so it avoids the "`format` ignored when `think=false`" bugs reported for qwen3.5 (ollama #14645) and gemma4 (#15260); both closed, but users may run older Ollama. For configured thinking models send `think: false`. Compare models in M23.
+- D3 **Own CPU load:** inference could trigger Duskit's own panic. Ignore CPU samples during a request and for 10 s after.
+- D4 **Privacy:** reject Ollama cloud models (they leave the PC). httpx uses `trust_env=False`, so no proxy.
+- D5 **Model size:** not available locally before a pull, and we don't query the registry. Built-in size for known models, otherwise "unknown" until pull progress reports it.
+- D6 **Async:** one background thread with an asyncio loop for httpx. Results return via Qt signals.
+- D7 **Job Object:** holds only our `ollama serve`, never winget or the installer. Probe again after an install: the installer may start Ollama itself, then it isn't ours to stop.
+- D8 **Timeouts:** 60 s cold (model loading), 15 s warm.
+- D9 **Monitors:** Duskit walks within one screen and changes screens by drag or throw.
+- D10 **Click:** petting waits for the double-click interval. Moving past the drag threshold is a drag.
+- D11 **Language:** Duskit always speaks English (lines, prompts, memory), even when the user writes German; small local models do better in English. UI texts come from one EN/DE table, switchable in settings.
+- D12 **Fullscreen:** foreground window rect vs its monitor, plus window class to exclude the desktop. Duskit hides for any fullscreen app, video included.
+- D13 **Name:** Duskit everywhere; package and exe are lowercase `duskit`. Creature name stays configurable.

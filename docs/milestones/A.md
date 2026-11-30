@@ -1,0 +1,77 @@
+# A. Creature
+
+## M01 Project runs
+- [ ] pyproject (D13), Python 3.12 pin, `uv.lock`, .gitignore
+- [ ] Package skeleton; remove `.gitkeep` files as folders fill
+- [ ] `__main__.py` with `--version`
+
+**See:** `uv run duskit --version`
+
+## M02 One-command checks
+- [ ] ruff, mypy strict, pytest and coverage config
+- [ ] import-linter contracts for `core` and `ports`
+- [ ] `scripts/check.ps1`: ruff, mypy, import-linter, pytest; stops at first failure; one line per passing step; on failure only relevant output, max 60 lines
+- [ ] .vscode: launch, tasks, settings, extensions
+
+**See:** a green run; a forbidden import turns it red
+
+## M03 Blob on screen
+- [ ] Small frameless, translucent, topmost window, no taskbar entry
+- [ ] Never takes focus
+- [ ] QPainter blob
+- [ ] Transparent pixels pass clicks
+- [ ] Right-click menu: Quit
+
+**See:** a blob over your windows; clicks beside it go through
+
+## M04 Blob looks alive
+- [ ] Clock and Rng ports, frame timer
+- [ ] Blinking at random intervals
+- [ ] Eyes follow the cursor
+- [ ] Breathing squash and stretch
+
+**See:** it blinks and watches your mouse
+
+## M05 First exe
+- [ ] PyInstaller spec: onedir, windowed, icon
+- [ ] `packaging/build.ps1`: check.ps1, then PyInstaller
+- [ ] Leave out unused Qt modules
+
+**See:** double-click `dist/duskit/duskit.exe`
+
+## M06 Stands on the taskbar
+- [ ] Ground = bottom of `availableGeometry()`
+- [ ] React to DPI, resolution and taskbar changes
+- [ ] Monitor unplugged: move to the nearest screen
+
+**See:** Duskit stays on the taskbar when you change scaling
+
+## M07 Walks
+- [ ] Pure state machine: idle, walk
+- [ ] Walk, stop, turn at screen edges; window moves along
+- [ ] Walk animation and facing
+
+**See:** Duskit wanders along the taskbar
+
+## M08 Falls and bounces
+- [ ] Pure physics: gravity, bounce, walls
+- [ ] Fall state, landing squash
+- [ ] Start by dropping in from the top
+
+**See:** Duskit drops in and bounces
+
+## M09 Drag and throw
+- [ ] Dragged state with threshold (D10)
+- [ ] Throw velocity from recent mouse movement
+- [ ] Land on the screen where it ends up (D9)
+
+**See:** throw Duskit around, also across monitors
+
+## M10 Tray
+- [ ] Icon with show/hide and quit
+- [ ] UI text table EN/DE, default from Windows language (D11)
+- [ ] Single instance
+
+**See:** control Duskit from the tray; a second start does nothing
+
+

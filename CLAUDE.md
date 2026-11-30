@@ -6,10 +6,16 @@ Windows 11 desktop creature ("Duskit") on the taskbar, with a local Ollama perso
 **Duskit:** original blob drawn in code, no external art. Slightly sarcastic, warm underneath, always speaks English, max 120 characters per line. The UI is available in English and German.
 
 ## Workflow
-- `PLAN.md` is the source of truth. Read only its Decisions and the current milestone (grep `## M07`), never the whole file.
+- `docs/PLAN.md`: status, decisions, next step. Tasks: `docs/milestones/<phase>.md`; read only the current milestone's section.
 - Do one milestone per request unless given a range. Never pass a `PAUSE` without the user's OK.
 - Loop: `worker` builds, `reviewer` checks, worker fixes. Repeat until PASS (max 3 rounds, then ask the user).
-- After PASS: tick the boxes, commit `M07: <title>` locally, tell the user how to see it, stop. Never push.
+- After PASS: tick the boxes in both files, update Status and Next step in `docs/PLAN.md`, add new decisions, commit `M07: <title>` locally, tell the user how to see it, stop. Never push.
+
+## Token efficiency
+- This file max 60 lines, `docs/PLAN.md` max 80.
+- While working, run only affected tests. The full check runs once per review round, by the reviewer.
+- Search before reading. Don't reread unchanged files. Keep summaries short.
+- Modules focused, ideally under 250 lines.
 
 ## Stack
 Python 3.12, uv, src layout, committed lockfile. PySide6, httpx, pydantic v2, pydantic-settings, psutil, platformdirs. Dev: pytest, pytest-qt, pytest-cov, ruff, mypy strict, import-linter, PyInstaller. No other runtime dependency without asking.
@@ -25,7 +31,8 @@ Python 3.12, uv, src layout, committed lockfile. PySide6, httpx, pydantic v2, py
 - Every behavior ships with its test (UI via pytest-qt). Default tests need no Ollama, network or GPU; real-Ollama tests are marked `ollama` and skipped. `core/` coverage >= 90%.
 - Never weaken a test to make it pass.
 
-## Commands (from M02)
-- Run: `uv run duskit`
-- All checks: `powershell -File packaging/build.ps1 -CheckOnly`
-- Full build: `powershell -File packaging/build.ps1`
+## Commands (from the milestone in brackets)
+- Run: `uv run duskit` (M01)
+- Affected tests: `uv run pytest -q <paths>` (M02)
+- Full check: `powershell -File scripts/check.ps1` (M02)
+- Build: `powershell -File packaging/build.ps1` (M05)
