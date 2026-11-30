@@ -1,8 +1,10 @@
 """All wiring: builds the Qt app and Duskit's window."""
 
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QPoint
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from duskit.core.animation import Animator
@@ -30,9 +32,13 @@ def build(app: QApplication) -> CreatureWindow:
     return window
 
 
+ICON_PATH = Path(__file__).parent / "assets" / "duskit.ico"
+
+
 def run() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     assert isinstance(app, QApplication)
+    app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setQuitOnLastWindowClosed(False)
     window = build(app)
     window.show()

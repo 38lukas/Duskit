@@ -33,9 +33,9 @@
 **See:** it blinks and watches your mouse
 
 ## M05 First exe
-- [ ] PyInstaller spec: onedir, windowed, icon
-- [ ] `packaging/build.ps1`: check.ps1, then PyInstaller
-- [ ] Leave out unused Qt modules
+- [x] PyInstaller spec: onedir, windowed, icon
+- [x] `packaging/build.ps1`: check.ps1, then PyInstaller
+- [x] Leave out unused Qt modules
 
 **See:** double-click `dist/duskit/duskit.exe`
 

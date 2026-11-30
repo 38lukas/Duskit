@@ -1,8 +1,8 @@
 # PLAN
 Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests and green checks are implied everywhere.
 
-**Status:** M04 done: Duskit blinks, breathes, eyes follow the cursor. Redesigned as a dusk salamander.
-**Next step:** M05.
+**Status:** M05 done: `packaging/build.ps1` builds `dist/duskit/duskit.exe` (61 MB).
+**Next step:** M06.
 
 ## Milestones
 **A. Creature** (`docs/milestones/A.md`)
@@ -10,7 +10,7 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - [x] M02 One-command checks
 - [x] M03 Duskit on screen
 - [x] M04 Duskit looks alive
-- [ ] M05 First exe
+- [x] M05 First exe
 - [ ] M06 Stands on the taskbar
 - [ ] M07 Walks
 - [ ] M08 Falls and bounces
@@ -65,3 +65,4 @@ Max 80 lines. Tasks and "See" per milestone: `docs/milestones/<phase>.md`. Tests
 - D14 **Click-through:** window mask drawn from the creature silhouette (+3 px for smooth edges), not `WS_EX_TRANSPARENT` toggling; no cursor polling, testable without a real cursor. Mask is set once as the union of all breathing shapes.
 - D15 **Animation:** pure `core/animation.py` turns Clock + Rng into a Pose; a ~30 fps QTimer in `ui/frame_driver.py` feeds it to the window.
 - D16 **Look:** own species, a dusk salamander, not based on an existing character. Art in `ui/creature_art.py` on a 100 x 100 canvas, window in `ui/creature_window.py`.
+- D17 **Packaging:** `pyside6-essentials` instead of full PySide6; the spec filters unused Qt files. Icon rendered from the creature art by `scripts/make_icon.py`; rerun it when the look changes.
