@@ -9,8 +9,11 @@ from PySide6.QtWidgets import QApplication
 
 from duskit.core.animation import Animator
 from duskit.core.behavior import Behavior
+from duskit.core.throwing import ThrowTracker
+from duskit.sensors.mouse import primary_button_down
 from duskit.system import SystemClock, system_rng
 from duskit.ui.creature_window import FEET_BELOW, CreatureWindow
+from duskit.ui.drag_controller import DragController
 from duskit.ui.frame_driver import FrameDriver
 from duskit.ui.screen_tracker import ScreenTracker
 
@@ -47,7 +50,12 @@ def build(app: QApplication) -> CreatureWindow:
         position=lambda: tracker.settled,
         floor=tracker.floor_y,
         set_airborne=tracker.set_airborne,
+        air_range=tracker.air_range,
+        drag_range=tracker.drag_range,
+        skip_gaps=tracker.skip_gaps,
+        terrain=tracker.terrain,
     )
+    DragController(window, behavior, tracker, ThrowTracker(clock), primary_button_down)
     driver.start()
     return window
 

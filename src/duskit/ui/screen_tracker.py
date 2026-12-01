@@ -6,13 +6,19 @@ from typing import Any
 from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtWidgets import QWidget
 
+from duskit.core.behavior import rounded
+from duskit.core.flight import flight_view
 from duskit.core.geometry import (
     Placement,
     Rect,
     ScreenInfo,
+    air_range,
+    keep_reachable,
     place_on_ground,
+    skip_gap,
     walk_range,
 )
+from duskit.core.physics import Bounds, Terrain
 from duskit.ui.creature_window import FEET_BELOW, CreatureWindow
 
 COALESCE_MS = 50
@@ -119,10 +125,69 @@ class ScreenTracker(QObject):
         if placed is not None:
             self.move_to(placed.x, self._settled[1] if self.airborne else placed.y)
 
+    def _flight(self) -> tuple[int, list[ScreenInfo]] | None:
+        screens = [screen_info(s) for s in self.app.screens()]
+        win: QWidget = self.window
+        x, y = self._settled
+        return flight_view(x, y, win.width(), win.height(), FEET_BELOW, screens)
+
     def floor_y(self) -> int | None:
-        """Window y that puts the feet on the ground here, None without a screen."""
-        placed = self._placement()
-        return None if placed is None else placed.y
+        """Window y that puts the feet on the ground below him, None without a
+        screen. A higher floor on another screen is not his floor until he is
+        above it."""
+        view = self._flight()
+        return None if view is None else view[0]
+
+    def terrain(self) -> Terrain | None:
+        """Floor and walls wherever he is, for the physics to look up as he
+        crosses screens; a snapshot of the screens, None without any."""
+        screens = [screen_info(s) for s in self.app.screens()]
+        win: QWidget = self.window
+        w, h = win.width(), win.height()
+        if not screens:
+            return None
+
+        def at(x: float, y: float) -> Bounds:
+            view = flight_view(rounded(x), rounded(y), w, h, FEET_BELOW, screens)
+            assert view is not None
+            span = air_range(w, view[1])
+            assert span is not None
+            return Bounds(span[0], span[1], view[0])
+
+        return at
+
+    def skip_gaps(self, x: int, y: int, direction: float) -> int:
+        """``x`` moved out of a gap between screens, onward in ``direction``."""
+        win: QWidget = self.window
+        view = flight_view(
+            x,
+            y,
+            win.width(),
+            win.height(),
+            FEET_BELOW,
+            [screen_info(s) for s in self.app.screens()],
+        )
+        return x if view is None else skip_gap(x, direction, win.width(), view[1])
+
+    def clamp_drag(self, x: int, y: int) -> tuple[int, int]:
+        """``x, y`` pulled into the work area of the nearest screen, so a drag
+        (or a screen change mid-drag) never leaves him off-screen."""
+        screens = [screen_info(s) for s in self.app.screens()]
+        win: QWidget = self.window
+        return keep_reachable(x, y, win.width(), win.height(), FEET_BELOW, screens)
+
+    def air_range(self) -> tuple[int, int] | None:
+        """Walls of a flight: the x span of the screens he may enter at his
+        height. Screens with a higher floor are walls until he is above them."""
+        view = self._flight()
+        win: QWidget = self.window
+        return None if view is None else air_range(win.width(), view[1])
+
+    def drag_range(self) -> tuple[int, int] | None:
+        """Walls while dragged: the x span of all screens together."""
+        screens = [screen_info(s) for s in self.app.screens()]
+        win: QWidget = self.window
+        return air_range(win.width(), screens)
 
     def walk_range(self) -> tuple[int, int] | None:
         """Lowest and highest window x on the current screen, None without one."""

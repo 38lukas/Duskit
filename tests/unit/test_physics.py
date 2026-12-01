@@ -178,3 +178,37 @@ def test_floor_rising_above_a_body_moving_up_stands_it_on_the_floor() -> None:
     assert out.landed
     assert (out.body.y, out.body.vx, out.body.vy) == (300.0, 0.0, 0.0)
     assert out.impact == 0.0  # not a hit: he was moving away
+
+
+def test_terrain_lookup_changes_the_floor_where_he_is() -> None:
+    from duskit.core.physics import Body, Bounds, step
+
+    def at(x: float, y: float) -> Bounds:
+        return Bounds(0, 1000, 300.0 if x >= 100 else 500.0)  # a higher floor right
+
+    body = Body(90.0, 290.0, 500.0, 0.0)
+    for dt in (1 / 30, 0.1):
+        body = Body(90.0, 290.0, 500.0, 0.0)
+        for _ in range(40):
+            out = step(body, dt, Bounds(0, 1000, 500.0), at)
+            body = out.body
+            assert body.y <= 300.0  # he lands on the floor of the column he is in
+            if out.landed:
+                break
+        assert out.landed and body.y == 300.0
+    # Without the lookup the same throw would fall through to the far floor.
+    plain = Body(90.0, 290.0, 500.0, 0.0)
+    for _ in range(20):
+        plain = step(plain, 0.1, Bounds(0, 1000, 500.0)).body
+    assert plain.y > 300.0
+
+
+def test_terrain_lookup_is_checked_again_at_the_end_of_the_step() -> None:
+    from duskit.core.physics import Body, Bounds, step
+
+    def at(x: float, y: float) -> Bounds:
+        return Bounds(0, 1000, 300.0 if x >= 100.0 else 900.0)
+
+    # He crosses x=100 in the very last substep, already below the new floor.
+    out = step(Body(99.9, 302.0, 100.0, 0.0), 1 / 240, Bounds(0, 1000, 900.0), at)
+    assert out.body.y <= 300.0

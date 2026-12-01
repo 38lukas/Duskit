@@ -1,7 +1,7 @@
 """Deterministic behaviour: a small state machine that idles, wanders and falls.
 
-Time and randomness are injected. New states (dragged) add a ``Mode`` member
-and an entry in ``Behavior._handlers``.
+Time and randomness are injected. A new state adds a ``Mode`` member and an
+entry in ``Behavior._handlers``.
 """
 
 import math
@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from duskit.core.animation import fall_stretch, landing_squash
-from duskit.core.physics import Body, Bounds, step
+from duskit.core.physics import Body, Bounds, Terrain, step
 from duskit.ports.clock import Clock
 from duskit.ports.rng import Rng
 
@@ -24,6 +24,8 @@ WALK_CHANCE = 0.8  # after an idle spell
 SQUASH_SPEED = 900.0  # impact speed (px/s) for a full landing squash
 MIN_SQUASH = 0.8  # even a soft landing squashes this much (of full)
 RISE_CLEARANCE = 6.0  # px of rise over which the squash fades out
+SLIDE_SPEED = 240.0  # px/s off a screen seam, in the air and after landing
+SLIDE_MAX = 160.0  # px; a bigger miss clamps at once
 MAX_DT = 0.1  # longest step simulated; a gap (sleep, stall) must not teleport him
 
 
@@ -31,6 +33,7 @@ class Mode(Enum):
     IDLE = "idle"
     WALK = "walk"
     FALL = "fall"
+    DRAGGED = "dragged"
 
 
 @dataclass(frozen=True)
@@ -67,12 +70,27 @@ class Behavior:
             Mode.IDLE: self._idle,
             Mode.WALK: self._walk,
             Mode.FALL: self._fall,
+            Mode.DRAGGED: self._dragged,
         }
         self._floor = y
+        self._terrain: Terrain | None = None
+        self._sliding = False  # set on landing: ease off a seam, don't snap
+
+    def grab(self) -> None:
+        """Picked up: the pointer moves him now; no walking, no physics."""
+        self.mode = Mode.DRAGGED
+        self._sliding = False
+        self.vx = self.vy = 0.0
+        self.phase = 0.0
+        self._fade = 0.0
+
+    def _dragged(self, now: float, dt: float, low: int, high: int) -> None:
+        return
 
     def drop(self, x: float, y: float, vx: float = 0.0, vy: float = 0.0) -> None:
         """Let go in mid-air at ``x, y`` (window top-left) with a velocity."""
         self.mode = Mode.FALL
+        self._sliding = False
         self.x = x if math.isfinite(x) else self.x
         self.y = y if math.isfinite(y) else self.y
         self.vx = vx if math.isfinite(vx) else 0.0
@@ -87,11 +105,13 @@ class Behavior:
         high: int,
         window_y: int | None = None,
         floor: int | None = None,
+        terrain: Terrain | None = None,
     ) -> Motion:
         """Advance to now. ``window_x``/``window_y`` are where the window really
         is (a screen change may have moved it); ``low``/``high`` bound its x and
         ``floor`` is the window y that puts his feet on the ground. Without
-        ``window_y`` he is treated as standing."""
+        ``window_y`` he is treated as standing. ``terrain`` tells the walls and
+        floor where he is, for flights across screens (see ``physics.step``)."""
         now = self._clock.now()
         dt = clamp_dt(now - self._last)
         self._last = now
@@ -100,7 +120,8 @@ class Behavior:
         if window_y is not None and window_y != rounded(self.y):
             self.y = float(window_y)
         self._floor = rounded(self.y) if floor is None else floor
-        self.x = min(max(self.x, low), max(low, high))
+        self._terrain = terrain
+        low, high = self._keep_in_range(dt, low, max(low, high))
         self._handlers[self.mode](now, dt, low, high)
         return Motion(
             self.mode,
@@ -111,6 +132,27 @@ class Behavior:
             self._deform(now),
         )
 
+    def _keep_in_range(self, dt: float, low: int, high: int) -> tuple[int, int]:
+        """Pull x into ``low..high``. A small miss (a screen seam, a floor that
+        stopped being his) is eased off at ``SLIDE_SPEED`` in the air and after
+        landing, and the walls widen to hold him meanwhile; anything bigger
+        (a screen unplugged) or any other mode clamps at once. Returns the walls."""
+        target = min(max(self.x, low), high)
+        miss = abs(target - self.x)
+        ground = self.mode in (Mode.IDLE, Mode.WALK) and self._sliding
+        if miss == 0.0:
+            self._sliding = self._sliding and self.mode is Mode.FALL
+            return low, high
+        if not (ground or self.mode is Mode.FALL) or miss > SLIDE_MAX:
+            self.x = target
+            return low, high
+        step = SLIDE_SPEED * dt
+        self.x = (
+            target if miss <= step else self.x + math.copysign(step, target - self.x)
+        )
+        self._sliding = self._sliding and (self.x != target or self.mode is Mode.FALL)
+        return min(low, math.floor(self.x)), max(high, math.ceil(self.x))
+
     def _deform(self, now: float) -> float:
         q = landing_squash(now - self._squash_at, self._squash_strength)
         if self.mode is not Mode.FALL:
@@ -119,9 +161,24 @@ class Behavior:
         # next hit; what is left is the stretch that follows his speed.
         return self._fade * q + (1.0 - self._fade) * fall_stretch(self.vy)
 
+    def _lookup(self) -> Terrain | None:
+        """The terrain, widened to hold wherever he already is: a body outside
+        the walls (straddling a seam) is eased back by ``_keep_in_range``, not
+        snapped by the physics."""
+        terrain = self._terrain
+        if terrain is None:
+            return None
+
+        def at(x: float, y: float) -> Bounds:
+            b = terrain(x, y)
+            low = min(b.left, math.floor(x))
+            return Bounds(low, max(low, b.right, math.ceil(x)), b.floor)
+
+        return at
+
     def _fall(self, now: float, dt: float, low: int, high: int) -> None:
         bounds = Bounds(low, max(low, high), self._floor)
-        out = step(Body(self.x, self.y, self.vx, self.vy), dt, bounds)
+        out = step(Body(self.x, self.y, self.vx, self.vy), dt, bounds, self._lookup())
         b = out.body
         self.x, self.y, self.vx, self.vy = b.x, b.y, b.vx, b.vy
         if b.vx:
@@ -135,6 +192,7 @@ class Behavior:
             self._fade = min(self._fade, max(0.0, 1.0 - clear / RISE_CLEARANCE))
         if out.landed:
             self.mode = Mode.IDLE  # idle for a spell first: never walks mid-air
+            self._sliding = True
             self._until = now + self._rng.uniform(IDLE_MIN, IDLE_MAX)
 
     def _idle(self, now: float, dt: float, low: int, high: int) -> None:

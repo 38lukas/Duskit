@@ -2,11 +2,13 @@
 
 import math
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QBitmap,
     QContextMenuEvent,
+    QHideEvent,
+    QMouseEvent,
     QPainter,
     QPaintEvent,
     QPen,
@@ -23,6 +25,7 @@ from duskit.core.animation import (
     breath_scale,
     deform,
 )
+from duskit.core.throwing import past_threshold
 from duskit.ui.creature_art import (
     CANVAS,
     EYE_Y,
@@ -60,9 +63,17 @@ class CreatureWindow(QWidget):
     """Topmost tool window that paints Duskit and lets other clicks through."""
 
     quit_requested = Signal()
+    clicked = Signal()  # press and release without passing the drag threshold
+    drag_started = Signal(int, int)  # pointer offset inside the window
+    drag_moved = Signal(int, int)  # global pointer position
+    drag_released = Signal(int, int)
+    drag_cancelled = Signal()  # grab lost: no release will come
 
     def __init__(self, size: int = CREATURE_SIZE) -> None:
         super().__init__(None, WINDOW_FLAGS)
+        self._press: QPoint | None = None
+        self._grab = QPoint()
+        self.dragging = False
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -71,7 +82,56 @@ class CreatureWindow(QWidget):
         self._masks = {f: self.hit_region(f) for f in (-1, 1)}
         self.setMask(self._masks[self.pose.facing])
 
+    def cancel_drag(self) -> None:
+        """Forget a press or drag whose release never arrived (lost grab)."""
+        if self._press is None:
+            return
+        dragging = self.dragging
+        self._press, self.dragging = None, False
+        if dragging:
+            self.drag_cancelled.emit()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._press = event.globalPosition().toPoint()
+            # Where he was grabbed, taken now: he may walk or fall until the drag
+            # starts, and the pointer must stay on the same spot of his body.
+            self._grab = self._press - self.pos()
+            self.dragging = False
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._press is None:
+            return
+        if not event.buttons() & Qt.MouseButton.LeftButton:
+            self.cancel_drag()  # the release was lost
+            return
+        pos = event.globalPosition().toPoint()
+        if not self.dragging:
+            d = pos - self._press
+            if not past_threshold(d.x(), d.y()):
+                return
+            self.dragging = True
+            self.drag_started.emit(self._grab.x(), self._grab.y())
+        self.drag_moved.emit(pos.x(), pos.y())
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() != Qt.MouseButton.LeftButton or self._press is None:
+            return
+        dragging = self.dragging
+        self._press, self.dragging = None, False
+        pos = event.globalPosition().toPoint()
+        if dragging:
+            self.drag_released.emit(pos.x(), pos.y())
+        else:
+            self.clicked.emit()
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        self.cancel_drag()
+        super().hideEvent(event)
+
     def event(self, event: QEvent) -> bool:
+        if event.type() in (QEvent.Type.UngrabMouse, QEvent.Type.WindowDeactivate):
+            self.cancel_drag()
         if event.type() == QEvent.Type.DevicePixelRatioChange:
             # Clear first: Qt may skip setting an equal mask again.
             self.clearMask()

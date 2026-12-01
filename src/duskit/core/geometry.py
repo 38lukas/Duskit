@@ -92,6 +92,93 @@ def place_on_ground(
     return Placement(clamp_x(x, width, area), ground_y(area) + below - height, index)
 
 
+def keep_reachable(
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+    below: int,
+    screens: Sequence[ScreenInfo],
+) -> tuple[int, int]:
+    """Window top-left moved just far enough to lie inside the work area of the
+    screen nearest its centre (a gap or off-screen point picks that screen).
+    He may straddle a seam into adjoining screens that share his rows. Unchanged
+    without screens."""
+    index = nearest_screen(x + width / 2, y + height / 2, screens)
+    if index is None:
+        return x, y
+    area = screens[index].available
+    low, high = adjoining_span(index, y, height, screens)
+    return (
+        clamp(x, low, high - width),
+        clamp(y, area.y, ground_y(area) + below - height),
+    )
+
+
+def adjoining_span(
+    index: int, y: int, height: int, screens: Sequence[ScreenInfo]
+) -> tuple[int, int]:
+    """x extent of screen ``index`` plus every screen touching it sideways (chained)
+    whose work area shares rows with a window at ``y``."""
+    area = screens[index].available
+    low, high = area.x, area.right
+    grown = True
+    while grown:
+        grown = False
+        for s in screens:
+            a = s.available
+            shares_rows = a.y < y + height and y < a.bottom
+            touches = a.x <= high and a.right >= low
+            if shares_rows and touches and (a.x < low or a.right > high):
+                low, high = min(low, a.x), max(high, a.right)
+                grown = True
+    return low, high
+
+
+def merged_spans(screens: Sequence[ScreenInfo]) -> list[tuple[int, int]]:
+    """Work-area x extents with touching or overlapping screens joined."""
+    spans: list[tuple[int, int]] = []
+    for a in sorted((s.available for s in screens), key=lambda r: r.x):
+        if spans and a.x <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], a.right))
+        else:
+            spans.append((a.x, a.right))
+    return spans
+
+
+def skip_gap(
+    x: int, direction: float, width: int, screens: Sequence[ScreenInfo]
+) -> int:
+    """Window ``x`` unchanged if it fits on the screens' work areas; if it lies in
+    a gap between them, the edge of the next screen in the direction of travel
+    (nearest edge when ``direction`` is 0). Outside all of them it is unchanged."""
+    spans = [(lo, max(lo, hi - width)) for lo, hi in merged_spans(screens)]
+    if not spans or any(lo <= x <= hi for lo, hi in spans):
+        return x
+    if x < spans[0][0] or x > spans[-1][1]:
+        return x  # beyond the outermost screens: that is a wall, not a gap
+    edges = [e for span in spans for e in span]
+    if direction > 0:
+        ahead = [e for e in edges if e > x]
+        if ahead:
+            return min(ahead)
+    elif direction < 0:
+        behind = [e for e in edges if e < x]
+        if behind:
+            return max(behind)
+    return min(edges, key=lambda e: abs(e - x))
+
+
+def air_range(width: int, screens: Sequence[ScreenInfo]) -> tuple[int, int] | None:
+    """Lowest and highest window ``x`` over all screens: the walls of a flight,
+    so a throw can cross from one monitor to the next."""
+    if not screens:
+        return None
+    low = min(s.available.x for s in screens)
+    high = max(s.available.right - width for s in screens)
+    return low, max(low, high)
+
+
 def walk_range(
     x: int, y: int, width: int, height: int, screens: Sequence[ScreenInfo]
 ) -> tuple[int, int] | None:

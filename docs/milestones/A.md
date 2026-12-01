@@ -61,9 +61,9 @@
 **See:** Duskit drops in and bounces
 
 ## M09 Drag and throw
-- [ ] Dragged state with threshold (D10)
-- [ ] Throw velocity from recent mouse movement
-- [ ] Land on the screen where it ends up (D9)
+- [x] Dragged state with threshold (D10)
+- [x] Throw velocity from recent mouse movement
+- [x] Land on the screen where it ends up (D9)
 
 **See:** throw Duskit around, also across monitors
 
